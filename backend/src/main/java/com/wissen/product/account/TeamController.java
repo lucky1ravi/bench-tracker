@@ -1,6 +1,7 @@
 package com.wissen.product.account;
 
 import com.wissen.product.auth.SignedInUser;
+import com.wissen.product.web.CsvDownload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +15,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -112,6 +114,16 @@ public class TeamController {
                 .toList();
     }
 
+    /** The list as a file, in the same order. */
+    @GetMapping("/csv")
+    ResponseEntity<byte[]> csv(@AuthenticationPrincipal SignedInUser user) {
+        List<List<String>> rows = team.members(user.companyId()).stream()
+                .map(a -> List.of(a.name(), a.email(), a.role().label(),
+                        a.active() ? "Active" : "Deactivated"))
+                .toList();
+        return CsvDownload.of("users.csv", List.of("Name", "Work email", "Role", "Status"), rows);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Added add(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody NewMember member) {
@@ -137,5 +149,11 @@ public class TeamController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deactivate(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id) {
         team.deactivate(user.companyId(), user.id(), id);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reactivate(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id) {
+        team.reactivate(user.companyId(), user.id(), id);
     }
 }

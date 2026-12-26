@@ -51,3 +51,14 @@ it("shows why a change was refused", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("The app needs at least one active admin.");
   expect(screen.getByText(/This is the only active admin/)).toBeTruthy();
 });
+
+it("reactivates a deactivated user and says so", async () => {
+  const off = new Response(JSON.stringify([{ ...member, active: false }]));
+  const fetch = show(off, new Response(null, { status: 204 }));
+  await userEvent.click(await screen.findByRole("button", { name: "Reactivate user" }));
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Lena Fischer is active again and can sign in as before.",
+  );
+  expect(fetch.mock.calls[1]?.[0]).toBe("/api/team/1/reactivate");
+  expect(screen.queryByRole("button", { name: "Reactivate user" })).toBeNull();
+});

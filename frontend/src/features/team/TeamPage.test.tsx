@@ -49,3 +49,18 @@ it("says that a new user was not saved without a connection, and sends once", as
   expect((await screen.findByRole("alert")).textContent).toContain("Could not save.");
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it("says that the download of the user list failed", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/team/csv") {
+        throw new TypeError("offline");
+      }
+      return new Response("[]");
+    }),
+  );
+  show(<TeamPage myEmail="admin@example.com" />);
+  await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("The download failed.");
+});

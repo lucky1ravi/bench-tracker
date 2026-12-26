@@ -154,6 +154,13 @@ public class AccountRepository {
                 .update();
     }
 
+    /** Gives access back and nothing else: a lock stays, and ended sign-ins stay ended. */
+    public void reactivate(UUID id) {
+        database.sql("UPDATE users SET active = true WHERE id = :id")
+                .param("id", id)
+                .update();
+    }
+
     /**
      * Holds every active admin until the transaction ends. Changes to users take them
      * first and in id order, so that two admins can't remove each other at once.
