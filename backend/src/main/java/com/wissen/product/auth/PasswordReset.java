@@ -95,7 +95,8 @@ public class PasswordReset {
             Account account = accounts.byId(user).filter(Account::active)
                     .orElseThrow(PasswordReset::tooOld);
             accounts.replaceForgottenPassword(account.id(), password);
-            history.add(company, account.id(), "set a new password from an email link", account.email());
+            history.add(company, account.asWho(), account.asSubject(), "Password",
+                    null, "Password changed");
         });
     }
 
@@ -109,12 +110,12 @@ public class PasswordReset {
             }
             resets.deleteFor(account.id());
             resets.add(account.companyId(), account.id(), hash(token), Instant.now().plus(GOOD_FOR));
-            history.add(account.companyId(), account.id(), "asked for a password link", account.email());
             return true;
         });
         if (!send) {
             return;
         }
+        log.info("Password link asked for: account {}", account.id());
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(settings.mailFrom());
         message.setTo(account.email());

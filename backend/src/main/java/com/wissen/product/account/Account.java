@@ -1,5 +1,6 @@
 package com.wissen.product.account;
 
+import com.wissen.product.history.History;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -22,5 +23,15 @@ public record Account(
 
     public boolean isLocked(Instant now) {
         return lockedUntil != null && lockedUntil.isAfter(now);
+    }
+
+    /** As the change log names who did something: the email tells equal names apart. */
+    public History.Who asWho() {
+        return new History.Who(id, name + " (" + email + ")");
+    }
+
+    /** As the change log names the record that was changed. */
+    public History.Subject asSubject() {
+        return new History.Subject("User", id, name);
     }
 }
