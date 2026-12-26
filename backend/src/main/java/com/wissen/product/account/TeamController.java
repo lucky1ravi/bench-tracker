@@ -7,10 +7,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,20 +35,55 @@ public class TeamController {
     record Member(UUID id, String email, String name, Role role, boolean active) {
     }
 
+    // The page shows these as they are, so they say what to correct and never repeat what was typed.
+    private static final String NO_NAME = "Enter a name.";
+    private static final String NO_EMAIL = "Enter a work email address, such as name@example.com.";
+    private static final String NO_PASSWORD = "The temporary password needs at least 12 characters.";
+
     record NewMember(
-            @NotBlank @Email @Size(max = 200) String email,
-            @NotBlank @Size(max = 200) String name,
-            @NotNull Role role,
-            @NotNull String temporaryPassword) {
+            @NotBlank(message = NO_EMAIL) @Email(message = NO_EMAIL)
+            @Size(max = 254, message = NO_EMAIL) String email,
+            @NotBlank(message = NO_NAME)
+            @Size(max = 100, message = "Use a name of at most 100 characters.") String name,
+            @NotNull(message = "Choose a role.") Role role,
+            @NotNull(message = NO_PASSWORD) String temporaryPassword) {
+
+        // Spaces around a name or an address are not part of it, so they go before the checks.
+        NewMember {
+            email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+            name = name == null ? null : name.strip();
+        }
+
+        @Override
+        public String toString() {
+            return "NewMember[role=" + role + "]";
+        }
     }
 
     record Added(UUID id) {
     }
 
-    record Reset(@NotNull String temporaryPassword) {
+    record Reset(@NotNull(message = NO_PASSWORD) String temporaryPassword) {
+
+        @Override
+        public String toString() {
+            return "Reset[]";
+        }
     }
 
     private final TeamService team;
+
+    /** Says the first thing to correct, in the order of the form. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail wrongInput(MethodArgumentNotValidException refused) {
+        String first = Stream.of("name", "email", "role", "temporaryPassword")
+                .map(refused.getBindingResult()::getFieldError)
+                .filter(Objects::nonNull)
+                .map(FieldError::getDefaultMessage)
+                .findFirst()
+                .orElseThrow();
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, first);
+    }
 
     @GetMapping
     List<Member> members(@AuthenticationPrincipal SignedInUser user) {

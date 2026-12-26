@@ -4,13 +4,18 @@
  * people or real data: the pictures are kept with the change.
  */
 export async function addRecords(call) {
-  await call("POST", "/api/team", {
-    name: "Asha Rao",
-    email: "asha@example.com",
-    temporaryPassword: "temporary words 1",
-    role: "MEMBER",
-  });
+  for (const [name, email, role] of [
+    ["Asha Rao", "asha@example.com", "RECRUITER"],
+    ["Tom Becker", "tom.becker@example.com", "DELIVERY_MANAGER"],
+  ]) {
+    await call("POST", "/api/team", {
+      name,
+      email,
+      temporaryPassword: "temporary words 1",
+      role,
+    });
+  }
 }
 
 /** Screens that the menu doesn't lead to, such as one record's own page: [address, name]. */
-export const moreScreens = [];
+export const moreScreens = [["#/team/add", "Add user"]];

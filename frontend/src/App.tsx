@@ -4,11 +4,13 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ApiError, get, post } from "./api/client";
 import type { Me } from "./api/types";
 import { Layout } from "./components/Layout";
+import { NotAllowed } from "./components/NotAllowed";
 import { Problem } from "./components/Problem";
 import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
+import { AddUserPage } from "./features/team/AddUserPage";
 import { TeamPage } from "./features/team/TeamPage";
 
 export function App() {
@@ -46,11 +48,17 @@ export function App() {
     <HashRouter>
       <Routes>
         <Route element={<Layout me={me.data} onSignOut={signOut} />}>
-          <Route index element={<HomePage name={me.data.name} />} />
-          {me.data.role === "ADMIN" && (
+          <Route index element={<HomePage me={me.data} />} />
+          {me.data.role === "ADMIN" ? (
             <>
               <Route path="team" element={<TeamPage myEmail={me.data.email} />} />
+              <Route path="team/add" element={<AddUserPage />} />
               <Route path="history" element={<HistoryPage />} />
+            </>
+          ) : (
+            <>
+              <Route path="team/*" element={<NotAllowed />} />
+              <Route path="history" element={<NotAllowed />} />
             </>
           )}
           <Route path="*" element={<Navigate to="/" replace />} />

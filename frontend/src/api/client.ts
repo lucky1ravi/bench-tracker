@@ -16,7 +16,12 @@ function antiForgeryToken(): string {
 }
 
 async function call(path: string, init: RequestInit): Promise<unknown> {
-  const response = await fetch(path, { credentials: "same-origin", ...init });
+  let response: Response;
+  try {
+    response = await fetch(path, { credentials: "same-origin", ...init });
+  } catch {
+    throw new ApiError(0, "There is no connection. Check it and try again.");
+  }
   const text = await response.text();
   const body: unknown = text ? JSON.parse(text) : null;
   if (!response.ok) {

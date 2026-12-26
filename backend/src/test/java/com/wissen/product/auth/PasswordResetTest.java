@@ -115,4 +115,10 @@ class PasswordResetTest extends ApiTest {
             throw new IllegalStateException(impossible);
         }
     }
+
+    @Test
+    void aPrintedResetShowsNeitherTheTokenNorThePassword() {
+        assertThat(new PasswordResetController.Reset("the-token", "the-password").toString())
+                .doesNotContain("the-token", "the-password");
+    }
 }

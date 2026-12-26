@@ -18,7 +18,7 @@ class TeamTest extends ApiTest {
 
     private ResultActions add(SignedInUser admin, String email) throws Exception {
         String body = """
-                {"email":"%s","name":"Asha","role":"MEMBER","temporaryPassword":"temporary-words-1"}
+                {"email":"%s","name":"Asha","role":"RECRUITER","temporaryPassword":"temporary-words-1"}
                 """.formatted(email);
         return api.perform(post("/api/team").with(as(admin)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
@@ -34,6 +34,47 @@ class TeamTest extends ApiTest {
         api.perform(get("/api/history").with(as(admin)))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].action").value("added a user"));
+    }
+
+    @Test
+    void noCallGivesTheStartersMemberRoleOrTheNameOfTheApp() throws Exception {
+        SignedInUser admin = company("Refused");
+        for (String[] wrong : new String[][] {{"Asha", "MEMBER"}, {" system ", "RECRUITER"}}) {
+            String body = """
+                    {"email":"a-%s@example.com","name":"%s","role":"%s","temporaryPassword":"temporary-words-1"}
+                    """.formatted(UUID.randomUUID(), wrong[0], wrong[1]);
+            api.perform(post("/api/team").with(as(admin)).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        api.perform(get("/api/team").with(as(admin))).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void spacesAndCapitalsAreNotPartOfANewAddressOrName() throws Exception {
+        SignedInUser admin = company("Spaces");
+        String email = "asha-" + UUID.randomUUID() + "@example.com";
+        add(admin, "  " + email.toUpperCase(java.util.Locale.ROOT) + " ").andExpect(status().isCreated());
+        api.perform(get("/api/team").with(as(admin)))
+                .andExpect(jsonPath("$[?(@.name == 'Asha')].email").value(email));
+    }
+
+    @Test
+    void refusedInputSaysWhatToCorrectWithoutRepeatingIt() throws Exception {
+        SignedInUser admin = company("Messages");
+        String[][] wrong = {
+            {"   ", "a@example.com", "Enter a name."},
+            {"Asha", "a..b@example.com", "Enter a work email address, such as name@example.com."},
+            {"", "", "Enter a name."}};
+        for (String[] input : wrong) {
+            String body = """
+                    {"name":"%s","email":"%s","role":"RECRUITER","temporaryPassword":"temporary-words-1"}
+                    """.formatted(input[0], input[1]);
+            api.perform(post("/api/team").with(as(admin)).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(input[2]));
+        }
     }
 
     @Test

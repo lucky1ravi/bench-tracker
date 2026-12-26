@@ -20,6 +20,11 @@ public class PasswordResetController {
     }
 
     record Reset(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 200) String password) {
+
+        @Override
+        public String toString() {
+            return "Reset[]";
+        }
     }
 
     private final PasswordReset reset;
