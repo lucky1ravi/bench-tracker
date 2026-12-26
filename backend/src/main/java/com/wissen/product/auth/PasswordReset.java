@@ -29,7 +29,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -50,7 +49,7 @@ public class PasswordReset {
     private final AccountRepository accounts;
     private final PasswordResetRepository resets;
     private final History history;
-    private final PasswordEncoder passwords;
+    private final PasswordWork passwords;
     private final ProductProperties settings;
     private final JavaMailSender mail;
     private final SecureRandom random = new SecureRandom();
@@ -59,7 +58,7 @@ public class PasswordReset {
             new ArrayBlockingQueue<>(WAITING), new ThreadPoolExecutor.DiscardPolicy());
 
     public PasswordReset(CompanyScope scope, AccountRepository accounts, PasswordResetRepository resets,
-            History history, PasswordEncoder passwords, ProductProperties settings,
+            History history, PasswordWork passwords, ProductProperties settings,
             ObjectProvider<JavaMailSender> mail) {
         this.scope = scope;
         this.accounts = accounts;

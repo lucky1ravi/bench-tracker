@@ -11,7 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.wissen.product.support.ApiTest;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -94,7 +98,7 @@ class SignInTest extends ApiTest {
     }
 
     @Test
-    void aRecoveryCodeWorksOnceAndLeadsToANewPhone() throws Exception {
+    void aRecoveryCodeWorksOnceAndSignsIn() throws Exception {
         SignedInUser admin = company("Lost phone");
         String address = email(admin);
         List<String> codes = setUpPhone(address);
@@ -109,19 +113,26 @@ class SignInTest extends ApiTest {
 
         MockHttpSession session = atTheCodeStep(address);
         recover(session, codes.getFirst().toLowerCase().replace("-", " "))
-                .andExpect(jsonPath("$.next").value("SET_UP_CODE"));
-        // Not signed in yet: the new phone comes first.
-        api.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
-        String setup = api.perform(get("/api/sign-in/code-setup").session(session))
-                .andReturn().getResponse().getContentAsString();
-        send(session, "/api/sign-in/code",
-                "{\"code\":\"" + currentCode(JsonPath.read(setup, "$.secret")) + "\"}")
-                .andExpect(jsonPath("$.recoveryCodes.length()").value(10));
+                .andExpect(status().isOk());
         api.perform(get("/api/me").session(session)).andExpect(status().isOk());
 
-        // The used code and the other old ones are worth nothing now.
+        // The used code is worth nothing now. The others and the authenticator stay.
         recover(atTheCodeStep(address), codes.getFirst()).andExpect(status().isUnauthorized());
-        recover(atTheCodeStep(address), codes.get(1)).andExpect(status().isUnauthorized());
+        recover(atTheCodeStep(address), codes.get(1)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aSignInWithARecoveryCodeStartsTheCountAgain() throws Exception {
+        SignedInUser admin = company("Count after code");
+        String address = email(admin);
+        List<String> codes = setUpPhone(address);
+        MockHttpSession session = atTheCodeStep(address);
+        for (int attempt = 0; attempt < 4; attempt++) {
+            recover(session, "AAAA-AAAA-AAAA-AAAA").andExpect(status().isUnauthorized());
+        }
+        recover(session, codes.getFirst()).andExpect(status().isOk());
+        recover(atTheCodeStep(address), "AAAA-AAAA-AAAA-AAAA").andExpect(status().isUnauthorized());
+        recover(atTheCodeStep(address), codes.get(1)).andExpect(status().isOk());
     }
 
     @Test
@@ -171,6 +182,62 @@ class SignInTest extends ApiTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<String>read(locked, "$.detail"))
                 .isEqualTo(JsonPath.<String>read(unknown, "$.detail"));
+    }
+
+    @Test
+    void wrongPasswordsAtTheSameMomentAllCount() throws Exception {
+        SignedInUser admin = company("Together");
+        String address = email(admin);
+        // Four, as many as are calculated at once. The fifth then has to start the lock.
+        try (ExecutorService others = Executors.newFixedThreadPool(4)) {
+            List<Callable<ResultActions>> tries = Collections.nCopies(4,
+                    () -> password(new MockHttpSession(), address, "a wrong password"));
+            for (var answer : others.invokeAll(tries)) {
+                answer.get().andExpect(status().isUnauthorized());
+            }
+        }
+        password(new MockHttpSession(), address, "a wrong password").andExpect(status().isUnauthorized());
+        password(new MockHttpSession(), address, PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theCorrectPasswordAloneDoesNotStartTheCountAgain() throws Exception {
+        SignedInUser admin = company("No restart");
+        String address = email(admin);
+        for (int attempt = 0; attempt < 4; attempt++) {
+            password(new MockHttpSession(), address, "a wrong password").andExpect(status().isUnauthorized());
+        }
+        password(new MockHttpSession(), address, PASSWORD).andExpect(status().isOk());
+        password(new MockHttpSession(), address, "a wrong password").andExpect(status().isUnauthorized());
+        password(new MockHttpSession(), address, PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void longPasswordsThatDifferOnlyAtTheEndAreToldApart() throws Exception {
+        SignedInUser admin = company("Long");
+        String address = email(admin);
+        MockHttpSession session = (MockHttpSession) password(new MockHttpSession(), address, PASSWORD)
+                .andReturn().getRequest().getSession(false);
+        String chosen = "a".repeat(127) + "b";
+        send(session, "/api/sign-in/new-password", "{\"password\":\"" + chosen + "\"}")
+                .andExpect(status().isOk());
+        password(new MockHttpSession(), address, "a".repeat(127) + "c").andExpect(status().isUnauthorized());
+        password(new MockHttpSession(), address, chosen).andExpect(status().isOk());
+    }
+
+    @Test
+    void aHalfFinishedSignInEndsWhenTheAccountChanges() throws Exception {
+        SignedInUser admin = company("Changed meanwhile");
+        String address = email(admin);
+        setUpPhone(address);
+        MockHttpSession session = atTheCodeStep(address);
+        scope.run(admin.companyId(), () -> database
+                .sql("UPDATE users SET sign_in_resets = sign_in_resets + 1 WHERE id = :id")
+                .param("id", admin.id())
+                .update());
+        send(session, "/api/sign-in/code", "{\"code\":\"000000\"}")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Sign in with your password again."));
     }
 
     @Test

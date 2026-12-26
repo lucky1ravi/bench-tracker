@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { Me } from "../api/types";
 import { ErrorBoundary } from "./ErrorBoundary";
 
@@ -10,6 +12,13 @@ interface Props {
 export function Layout({ me, onSignOut }: Props) {
   const link = ({ isActive }: { isActive: boolean }) =>
     isActive ? "font-semibold text-brand underline underline-offset-8" : "text-soft";
+  // Some actions load nothing, so ask who is there: the answer to an ended sign-in is a 401.
+  const queries = useQueryClient();
+  const check = useCallback(() => {
+    void queries.refetchQueries({ queryKey: ["me"] }, { cancelRefetch: false });
+  }, [queries]);
+  const { key: visit } = useLocation();
+  useEffect(check, [check, visit]);
   return (
     <>
       <header className="border-b border-line bg-white">
@@ -34,7 +43,15 @@ export function Layout({ me, onSignOut }: Props) {
           </button>
         </nav>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main
+        className="mx-auto max-w-4xl px-4 py-8"
+        onClickCapture={(event) => {
+          // Links change the screen, which is seen above. A button may only open something.
+          if ((event.target as Element).closest("button")) {
+            check();
+          }
+        }}
+      >
         <ErrorBoundary>
           <Outlet />
         </ErrorBoundary>

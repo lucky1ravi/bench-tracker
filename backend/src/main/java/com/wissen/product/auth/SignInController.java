@@ -2,7 +2,6 @@ package com.wissen.product.auth;
 
 import com.wissen.product.account.Account;
 import com.wissen.product.config.ProductProperties;
-import com.wissen.product.web.AppException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -13,9 +12,9 @@ import jakarta.validation.constraints.Size;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,11 +31,26 @@ public class SignInController {
      * Between the password and the code, a person isn't signed in yet. A new key waits
      * here until it has given a right code.
      */
-    record Pending(UUID companyId, UUID id, SignInService.Next next, Instant until, String newSecret)
-            implements Serializable {
+    record Pending(UUID companyId, UUID id, SignInService.Next next, Instant until, String newSecret,
+            Proof proof) implements Serializable {
+
+        @Override
+        public String toString() {
+            return "Pending[next=" + next + "]";
+        }
     }
 
-    record Credentials(@NotBlank @Size(max = 200) String email, @NotBlank @Size(max = 200) String password) {
+    /** The account as it was when the password was accepted. */
+    record Proof(String passwordHash, int signInResets, String secondFactorSecret)
+            implements Serializable {
+
+        @Override
+        public String toString() {
+            return "Proof[]";
+        }
+    }
+
+    record Credentials(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 256) String password) {
 
         @Override
         public String toString() {
@@ -44,7 +58,7 @@ public class SignInController {
         }
     }
 
-    record NewPassword(@NotBlank @Size(max = 200) String password) {
+    record NewPassword(@NotBlank @Size(max = 256) String password) {
 
         @Override
         public String toString() {
@@ -104,9 +118,9 @@ public class SignInController {
     @PostMapping("/new-password")
     Step newPassword(@Valid @RequestBody NewPassword body, HttpSession session) {
         Account account = waiting(session, SignInService.Next.NEW_PASSWORD);
-        signIn.changePassword(account, body.password());
-        SignInService.Next next = codeStep(account);
-        keep(session, account, next);
+        Account changed = signIn.changePassword(account, body.password());
+        SignInService.Next next = codeStep(changed);
+        keep(session, changed, next);
         return new Step(next);
     }
 
@@ -116,7 +130,7 @@ public class SignInController {
         SignInService.Setup setup = signIn.newSecondFactor(account);
         Pending pending = (Pending) session.getAttribute(PENDING);
         session.setAttribute(PENDING, new Pending(pending.companyId(), pending.id(), pending.next(),
-                pending.until(), setup.secret()));
+                pending.until(), setup.secret(), pending.proof()));
         return setup;
     }
 
@@ -132,7 +146,7 @@ public class SignInController {
         } else if (pending.newSecret() != null) {
             recoveryCodes = signIn.confirmSecondFactor(account, pending.newSecret(), body.code());
         } else {
-            throw startAgain();
+            throw SignInService.startAgain();
         }
         session.removeAttribute(PENDING);
         sessions.open(account, request, response);
@@ -140,11 +154,14 @@ public class SignInController {
     }
 
     @PostMapping("/recovery")
-    Step recovery(@Valid @RequestBody Recovery body, HttpSession session) {
+    SignedIn recovery(@Valid @RequestBody Recovery body, HttpServletRequest request,
+            HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
         Account account = waiting(session, SignInService.Next.CODE);
         signIn.useRecoveryCode(account, body.code());
-        keep(session, account, SignInService.Next.SET_UP_CODE);
-        return new Step(SignInService.Next.SET_UP_CODE);
+        session.removeAttribute(PENDING);
+        sessions.open(account, request, response);
+        return new SignedIn(List.of());
     }
 
     static SignInService.Next codeStep(Account account) {
@@ -153,7 +170,9 @@ public class SignInController {
 
     static void keep(HttpSession session, Account account, SignInService.Next next) {
         Instant until = Instant.now().plusSeconds(MINUTES_TO_FINISH * 60);
-        session.setAttribute(PENDING, new Pending(account.companyId(), account.id(), next, until, null));
+        Proof proof = new Proof(account.passwordHash(), account.signInResets(), account.secondFactorSecret());
+        session.setAttribute(PENDING,
+                new Pending(account.companyId(), account.id(), next, until, null, proof));
     }
 
     private Account waiting(HttpSession session, SignInService.Next... allowed) {
@@ -161,13 +180,16 @@ public class SignInController {
         if (stored instanceof Pending pending
                 && pending.until().isAfter(Instant.now())
                 && List.of(allowed).contains(pending.next())) {
-            return signIn.current(pending.companyId(), pending.id())
-                    .orElseThrow(SignInController::startAgain);
+            Account account = signIn.current(pending.companyId(), pending.id())
+                    .orElseThrow(SignInService::startAgain);
+            Proof proof = pending.proof();
+            if (account.signInResets() != proof.signInResets()
+                    || !account.passwordHash().equals(proof.passwordHash())
+                    || !Objects.equals(account.secondFactorSecret(), proof.secondFactorSecret())) {
+                throw SignInService.startAgain();
+            }
+            return account;
         }
-        throw startAgain();
-    }
-
-    private static AppException startAgain() {
-        return new AppException(HttpStatus.UNAUTHORIZED, "Sign in with your password again.");
+        throw SignInService.startAgain();
     }
 }
