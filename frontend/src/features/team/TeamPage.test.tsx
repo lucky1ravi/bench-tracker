@@ -64,3 +64,16 @@ it("says that the download of the user list failed", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
   expect((await screen.findByRole("alert")).textContent).toContain("The download failed.");
 });
+
+it("finds a name whose accent is stored as a separate mark, and not without the accent", async () => {
+  const name = "Jose\u0301 Lima";
+  const member = { id: "1", name, email: "jlima@example.com", role: "RECRUITER", active: true };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([member]))));
+  show(<TeamPage myEmail="admin@example.com" />);
+  const box = await screen.findByLabelText("Search by name or email");
+  await userEvent.type(box, "jos\u00e9");
+  expect(screen.getByText("jlima@example.com")).toBeTruthy();
+  await userEvent.clear(box);
+  await userEvent.type(box, "jose");
+  expect(screen.getByRole("status").textContent).toBe("No users match");
+});
