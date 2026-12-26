@@ -11,6 +11,10 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     ProblemDetail known(AppException problem) {
-        return ProblemDetail.forStatusAndDetail(problem.getStatus(), problem.getMessage());
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(problem.getStatus(), problem.getMessage());
+        if (problem.getCode() != null) {
+            detail.setProperty("code", problem.getCode());
+        }
+        return detail;
     }
 }

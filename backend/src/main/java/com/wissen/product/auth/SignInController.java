@@ -37,9 +37,19 @@ public class SignInController {
     }
 
     record Credentials(@NotBlank @Size(max = 200) String email, @NotBlank @Size(max = 200) String password) {
+
+        @Override
+        public String toString() {
+            return "Credentials[]";
+        }
     }
 
     record NewPassword(@NotBlank @Size(max = 200) String password) {
+
+        @Override
+        public String toString() {
+            return "NewPassword[]";
+        }
     }
 
     record Code(@NotBlank @Pattern(regexp = "[0-9]{6}") String code) {

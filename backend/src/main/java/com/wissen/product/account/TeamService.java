@@ -3,6 +3,8 @@ package com.wissen.product.account;
 import com.wissen.product.data.CompanyScope;
 import com.wissen.product.history.History;
 import com.wissen.product.web.AppException;
+import java.text.Collator;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -23,22 +25,33 @@ public class TeamService {
     private final History history;
     private final PasswordEncoder passwords;
 
+    /** By name, as people read it: an accent or a small letter doesn't move a name to the end. */
     public List<Account> members(UUID company) {
-        return scope.call(company, accounts::all);
+        Collator words = Collator.getInstance(Locale.ROOT);
+        return scope.call(company, accounts::all).stream()
+                .sorted(Comparator.comparing(Account::name, words).thenComparing(Account::email))
+                .toList();
     }
 
     public UUID add(UUID company, UUID actor, String email, String name, Role role, String temporary) {
+        if (role == Role.MEMBER) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Choose a role.");
+        }
+        // The change log uses this name for what the app does by itself.
+        if (name.equalsIgnoreCase("System")) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "The name \"System\" is kept for the app.");
+        }
         PasswordRules.check(temporary);
         UUID id = UUID.randomUUID();
-        String address = email.strip().toLowerCase(Locale.ROOT);
         String hash = passwords.encode(temporary);
         try {
             scope.run(company, () -> {
-                accounts.add(id, company, address, name.strip(), role, hash);
-                history.add(company, actor, "added a user", address + " as " + role);
+                accounts.add(id, company, email, name, role, hash);
+                history.add(company, actor, "added a user", email + " as " + role);
             });
         } catch (DuplicateKeyException duplicate) {
-            throw new AppException(HttpStatus.CONFLICT, "This email address is taken.");
+            throw new AppException(HttpStatus.CONFLICT, "EMAIL_IN_USE",
+                    "This work email is already in use.");
         }
         return id;
     }

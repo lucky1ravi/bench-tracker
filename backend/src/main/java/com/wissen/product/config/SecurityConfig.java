@@ -44,7 +44,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/sign-in/**").permitAll()
                         .requestMatchers("/api/team/**", "/api/history/**").hasRole("ADMIN")
                         // Only this product's own sign-in gives these roles.
-                        .requestMatchers("/api/**").hasAnyRole("ADMIN", "MEMBER")
+                        .requestMatchers("/api/**").hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER", "MEMBER")
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
                         .anyRequest().denyAll())

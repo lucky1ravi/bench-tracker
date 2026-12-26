@@ -1,4 +1,5 @@
-export type Role = "ADMIN" | "MEMBER";
+/** MEMBER comes from the starter. No call gives it any more. */
+export type Role = "ADMIN" | "RECRUITER" | "DELIVERY_MANAGER" | "MEMBER";
 
 export type NextStep = "NEW_PASSWORD" | "SET_UP_CODE" | "CODE";
 

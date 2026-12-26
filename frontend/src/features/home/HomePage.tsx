@@ -1,8 +1,25 @@
-export function HomePage({ name }: { name: string }) {
+import { Link } from "react-router-dom";
+import type { Me } from "../../api/types";
+import { ROLE_NAMES } from "../team/roles";
+
+export function HomePage({ me }: { me: Me }) {
+  const tile = "rounded border border-line bg-white px-5 py-4 font-medium text-brand";
   return (
-    <div className="space-y-2">
-      <h1 className="text-2xl font-semibold">Welcome, {name}</h1>
-      <p className="text-soft">The product's first screens go here.</p>
+    <div className="space-y-3">
+      <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">Welcome, {me.name}</h1>
+      <p className="font-semibold">Your role: {ROLE_NAMES[me.role]}</p>
+      {me.role === "ADMIN" ? (
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link to="/team" className={tile}>
+            User management
+          </Link>
+          <Link to="/history" className={tile}>
+            Change log
+          </Link>
+        </div>
+      ) : (
+        <p className="text-soft">There is nothing more to do here yet.</p>
+      )}
     </div>
   );
 }

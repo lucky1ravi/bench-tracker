@@ -14,20 +14,21 @@ export function Layout({ me, onSignOut }: Props) {
     <>
       <header className="border-b border-line bg-white">
         <nav className="mx-auto flex max-w-4xl flex-wrap items-center gap-6 px-4 py-3">
+          <span className="font-bold text-brand">Bench Tracker</span>
           <NavLink to="/" end className={link}>
             Home
           </NavLink>
           {me.role === "ADMIN" && (
             <>
               <NavLink to="/team" className={link}>
-                Team
+                User management
               </NavLink>
               <NavLink to="/history" className={link}>
-                History
+                Change log
               </NavLink>
             </>
           )}
-          <span className="ml-auto text-soft">{me.email}</span>
+          <span className="ml-auto min-w-0 text-soft [overflow-wrap:anywhere]">{me.name}</span>
           <button type="button" onClick={onSignOut} className="underline">
             Sign out
           </button>
