@@ -102,16 +102,25 @@ public class AccountRepository {
                 .update();
     }
 
-    /** As new: a temporary password, no second factor, and every session over. */
-    public void resetSignIn(UUID id, String passwordHash) {
+    /** A password to be replaced at the next sign-in. Every session ends. */
+    public void setTemporaryPassword(UUID id, String passwordHash) {
         database.sql("""
                         UPDATE users SET password_hash = :hash, must_change_password = true,
-                               second_factor_secret = NULL, second_factor_confirmed = false,
-                               second_factor_last_step = 0, failed_sign_ins = 0,
-                               locked_until = NULL, sign_in_resets = sign_in_resets + 1
+                               sign_in_resets = sign_in_resets + 1
                         WHERE id = :id
                         """)
                 .param("hash", passwordHash)
+                .param("id", id)
+                .update();
+    }
+
+    /** The next sign-in sets up a new authenticator. Every session ends. */
+    public void removeSecondFactor(UUID id) {
+        database.sql("""
+                        UPDATE users SET second_factor_secret = NULL, second_factor_confirmed = false,
+                               second_factor_last_step = 0, sign_in_resets = sign_in_resets + 1
+                        WHERE id = :id
+                        """)
                 .param("id", id)
                 .update();
     }

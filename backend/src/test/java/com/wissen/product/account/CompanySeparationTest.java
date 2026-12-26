@@ -47,9 +47,11 @@ class CompanySeparationTest extends ApiTest {
     void anotherCompanysSignInCannotBeReset() throws Exception {
         SignedInUser ours = company("Ours");
         SignedInUser theirs = company("Theirs");
-        api.perform(post("/api/team/" + theirs.id() + "/reset-sign-in").with(as(ours)).with(csrf())
+        api.perform(post("/api/team/" + theirs.id() + "/temporary-password").with(as(ours)).with(csrf())
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                         .content("{\"temporaryPassword\":\"temporary-words-4\"}"))
+                .andExpect(status().isNotFound());
+        api.perform(post("/api/team/" + theirs.id() + "/reset-authenticator").with(as(ours)).with(csrf()))
                 .andExpect(status().isNotFound());
         api.perform(get("/api/me").with(as(theirs))).andExpect(status().isOk());
     }
