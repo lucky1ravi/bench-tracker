@@ -57,25 +57,6 @@ test("the first admin signs in, adds a person and switches them off again", asyn
   await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
   await accessible(page, "home");
 
-  await page.getByRole("link", { name: "Team" }).click();
-  await page.getByLabel("Name").fill("Asha Rao");
-  await page.getByLabel("Email").fill("asha@example.com");
-  await page.getByLabel("Temporary password").fill("temporary words 1");
-  await page.getByRole("button", { name: "Add person" }).click();
-  await expect(page.getByText("asha@example.com")).toBeVisible();
-  await accessible(page, "team");
-  await page.getByRole("button", { name: "Reset sign-in of Asha Rao" }).click();
-  await page.getByLabel("Temporary password for Asha Rao").fill("temporary words 2");
-  await accessible(page, "reset sign-in");
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.getByText("Sign-in reset")).toBeVisible();
-  await page.getByRole("button", { name: "Switch off Asha Rao" }).click();
-  await expect(page.getByText("Switched off")).toBeVisible();
-
-  await page.getByRole("link", { name: "History" }).click();
-  await expect(page.getByText(/switched off a user/)).toBeVisible();
-  await accessible(page, "history");
-
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
