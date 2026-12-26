@@ -32,8 +32,8 @@ class TeamTest extends ApiTest {
         add(admin, email).andExpect(status().isConflict());
         api.perform(get("/api/team").with(as(admin))).andExpect(jsonPath("$.length()").value(2));
         api.perform(get("/api/history").with(as(admin)))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].action").value("added a user"));
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.entries[0].newValue").value("Added as Recruiter"));
     }
 
     @Test
@@ -105,7 +105,8 @@ class TeamTest extends ApiTest {
         assertThat(after.secondFactorConfirmed()).isFalse();
         assertThat(passwords.matches("temporary-words-2", after.passwordHash())).isTrue();
         api.perform(get("/api/history").with(as(admin)))
-                .andExpect(jsonPath("$[0].action").value("reset a user's sign-in"));
+                .andExpect(jsonPath("$.entries[0].field").value("Password"))
+                .andExpect(jsonPath("$.entries[0].newValue").value("Password changed"));
     }
 
     @Test

@@ -29,10 +29,21 @@ export interface Member {
   active: boolean;
 }
 
-export interface HistoryLine {
+/** One changed field. A value is null when there was none. */
+export interface LogEntry {
   id: number;
   who: string;
-  action: string;
-  subject: string;
+  /** Null, like record names of the starter's lines, only in entries from before the change log. */
+  kind: string | null;
+  record: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
   when: string;
+}
+
+export interface LogPage {
+  entries: LogEntry[];
+  total: number;
+  pages: number;
 }

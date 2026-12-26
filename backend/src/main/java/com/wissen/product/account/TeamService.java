@@ -47,7 +47,8 @@ public class TeamService {
         try {
             scope.run(company, () -> {
                 accounts.add(id, company, email, name, role, hash);
-                history.add(company, actor, "added a user", email + " as " + role);
+                history.add(company, who(actor), new History.Subject("User", id, name), "User",
+                        null, "Added as " + role.label());
             });
         } catch (DuplicateKeyException duplicate) {
             throw new AppException(HttpStatus.CONFLICT, "EMAIL_IN_USE",
@@ -65,11 +66,15 @@ public class TeamService {
         PasswordRules.check(temporary);
         String hash = passwords.encode(temporary);
         scope.run(company, () -> {
-            Account account = accounts.byId(user).orElseThrow(
-                    () -> new AppException(HttpStatus.NOT_FOUND, "There is no such user."));
+            Account account = locked(user);
             accounts.resetSignIn(user, hash);
             recoveryCodes.removeAll(user);
-            history.add(company, actor, "reset a user's sign-in", account.email());
+            History.Who admin = who(actor);
+            history.add(company, admin, account.asSubject(), "Password", null, "Password changed");
+            if (account.secondFactorConfirmed()) {
+                history.add(company, admin, account.asSubject(), "Sign-in reset",
+                        "Authenticator set up", "Reset");
+            }
         });
     }
 
@@ -78,10 +83,20 @@ public class TeamService {
             throw new AppException(HttpStatus.BAD_REQUEST, "You can't switch off your own account.");
         }
         scope.run(company, () -> {
-            Account account = accounts.byId(user).orElseThrow(
-                    () -> new AppException(HttpStatus.NOT_FOUND, "There is no such user."));
+            Account account = locked(user);
             accounts.deactivate(user);
-            history.add(company, actor, "switched off a user", account.email());
+            history.add(company, who(actor), account.asSubject(), "Status",
+                    account.active() ? "Active" : "Deactivated", "Deactivated");
         });
+    }
+
+    /** The user with their row held, so that the old values in the log are the true ones. */
+    private Account locked(UUID user) {
+        return accounts.lockById(user).orElseThrow(
+                () -> new AppException(HttpStatus.NOT_FOUND, "There is no such user."));
+    }
+
+    private History.Who who(UUID actor) {
+        return accounts.byId(actor).orElseThrow().asWho();
     }
 }

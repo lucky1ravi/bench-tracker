@@ -4,7 +4,6 @@ import com.wissen.product.account.Account;
 import com.wissen.product.account.AccountRepository;
 import com.wissen.product.config.ProductProperties;
 import com.wissen.product.data.CompanyScope;
-import com.wissen.product.history.History;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -32,7 +31,6 @@ public class CompanySignIn implements AuthenticationSuccessHandler {
 
     private final CompanyScope scope;
     private final AccountRepository accounts;
-    private final History history;
     private final SignedInSessions sessions;
     private final ProductProperties settings;
 
@@ -56,8 +54,7 @@ public class CompanySignIn implements AuthenticationSuccessHandler {
         request.getSession(true);
         if (settings.sso().trustSecondFactor()) {
             sessions.open(account, request, response);
-            scope.run(account.companyId(), () -> history.add(account.companyId(), account.id(),
-                    "signed in with the company login", account.email()));
+            log.info("Signed in with the company login: account {}", account.id());
         } else {
             SignInController.keep(request.getSession(), account, SignInController.codeStep(account));
         }

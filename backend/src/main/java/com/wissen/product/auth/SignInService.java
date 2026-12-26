@@ -104,8 +104,10 @@ public class SignInService {
         return scope.call(seen.companyId(), () -> {
             unchanged(seen, accounts.lockById(seen.id()).orElseThrow());
             accounts.setPassword(seen.id(), hash);
-            history.add(seen.companyId(), seen.id(), "changed their password", seen.email());
-            return accounts.byId(seen.id()).orElseThrow();
+            Account account = accounts.byId(seen.id()).orElseThrow();
+            history.add(account.companyId(), account.asWho(), account.asSubject(), "Password",
+                    null, "Password changed");
+            return account;
         });
     }
 
@@ -133,10 +135,11 @@ public class SignInService {
             accounts.acceptSecondFactor(account.id(), step.getAsLong());
             recoveryCodes.replace(account.companyId(), account.id(),
                     codes.stream().map(RecoveryCodes::hash).toList());
-            history.add(account.companyId(), account.id(), "set up a second factor", account.email());
-            history.add(account.companyId(), account.id(), "signed in", account.email());
+            history.add(account.companyId(), account.asWho(), account.asSubject(), "Authenticator",
+                    "Not set up", "Set up");
             return null;
         });
+        signedIn(seen);
         return codes;
     }
 
@@ -154,9 +157,9 @@ public class SignInService {
                 return "a wrong code";
             }
             accounts.acceptSecondFactor(account.id(), step.getAsLong());
-            history.add(account.companyId(), account.id(), "signed in", account.email());
             return null;
         });
+        signedIn(seen);
     }
 
     /** Uses up one recovery code in place of the authenticator's, which stays as it is. */
@@ -168,10 +171,15 @@ public class SignInService {
                 return "a wrong recovery code";
             }
             accounts.clearFailures(account.id());
-            history.add(account.companyId(), account.id(), "used a recovery code", account.email());
-            history.add(account.companyId(), account.id(), "signed in", account.email());
             return null;
         });
+        log.info("Recovery code used: account {}", seen.id());
+        signedIn(seen);
+    }
+
+    // Sign-ins are not changes: they go to the program log, not to the change log.
+    private static void signedIn(Account account) {
+        log.info("Signed in: account {}", account.id());
     }
 
     /** The account as it is now, or nothing when it was switched off in the meantime. */
@@ -218,6 +226,10 @@ public class SignInService {
         Instant until = failures >= TRIES ? clock.instant().plus(LOCKED_FOR) : null;
         // After a lock, counting starts again.
         accounts.recordFailure(account.id(), until == null ? failures : 0, until);
+        if (until != null) {
+            history.add(account.companyId(), History.Who.SYSTEM, account.asSubject(), "Account",
+                    "Open", "Locked for " + LOCKED_FOR.toMinutes() + " minutes");
+        }
     }
 
     private AppException refused(String what) {
