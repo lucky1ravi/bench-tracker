@@ -77,7 +77,6 @@ resource "aws_ecs_task_definition" "app" {
       { name = "DB_OWNER_USER", value = "dbowner" },
       { name = "DB_APP_USER", value = "app" },
       { name = "FIRST_COMPANY", value = var.first_company },
-      { name = "FIRST_ADMIN_EMAIL", value = var.first_admin_email },
       { name = "JAVA_TOOL_OPTIONS", value = "-XX:MaxRAMPercentage=70" },
     ])
     secrets = concat(
