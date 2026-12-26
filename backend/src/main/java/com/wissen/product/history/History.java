@@ -1,7 +1,10 @@
 package com.wissen.product.history;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,13 @@ public class History {
     }
 
     public record Page(List<Entry> entries, long total, long pages) {
+    }
+
+    /**
+     * Which entries to show; null leaves one open. from is included and before is not.
+     * who is the person's id, or "system".
+     */
+    public record Filter(Instant from, Instant before, String who, String kind) {
     }
 
     private static final int PAGE = 50;
@@ -69,23 +79,61 @@ public class History {
                 .update();
     }
 
-    /** Newest first. The first page is 1. */
-    public Page page(int number) {
-        long total = database.sql("SELECT count(*) FROM history").query(Long.class).single();
+    /** The matching entries, newest first. The first page is 1. */
+    public Page page(int number, Filter filter) {
+        Map<String, Object> values = values(filter);
+        // The same conditions as in entries(): change both together.
+        long total = database.sql("""
+                        SELECT count(*) FROM history h
+                        WHERE (CAST(:from AS timestamptz) IS NULL OR h.happened_at >= :from)
+                          AND (CAST(:before AS timestamptz) IS NULL OR h.happened_at < :before)
+                          AND (NOT :system OR h.actor_id IS NULL)
+                          AND (CAST(:who AS uuid) IS NULL OR h.actor_id = :who)
+                          AND (CAST(:kind AS text) IS NULL OR h.kind = :kind)
+                        """)
+                .params(values).query(Long.class).single();
+        return new Page(entries(values, PAGE, (number - 1L) * PAGE), total, (total + PAGE - 1) / PAGE);
+    }
+
+    /** Every matching entry, newest first. */
+    public List<Entry> all(Filter filter) {
+        return entries(values(filter), null, 0);
+    }
+
+    /** A size of null gives every entry. */
+    private List<Entry> entries(Map<String, Object> values, Integer size, long skip) {
         // The starter's lines have only an action and a subject, and no name of who.
-        List<Entry> entries = database.sql("""
+        return database.sql("""
                         SELECT h.id, coalesce(h.who_name, u.name), h.kind,
                                coalesce(h.record_name, h.subject), coalesce(h.field, h.action),
                                h.old_value, h.new_value, h.happened_at
                         FROM history h LEFT JOIN users u ON u.id = h.actor_id
-                        ORDER BY h.happened_at DESC, h.id DESC LIMIT :size OFFSET :skip
+                        WHERE (CAST(:from AS timestamptz) IS NULL OR h.happened_at >= :from)
+                          AND (CAST(:before AS timestamptz) IS NULL OR h.happened_at < :before)
+                          AND (NOT :system OR h.actor_id IS NULL)
+                          AND (CAST(:who AS uuid) IS NULL OR h.actor_id = :who)
+                          AND (CAST(:kind AS text) IS NULL OR h.kind = :kind)
+                        ORDER BY h.happened_at DESC, h.id DESC
+                        LIMIT CAST(:size AS bigint) OFFSET :skip
                         """)
-                .param("size", PAGE)
-                .param("skip", (number - 1L) * PAGE)
+                .params(values)
+                .param("size", size)
+                .param("skip", skip)
                 .query((row, index) -> new Entry(row.getLong(1), row.getString(2), row.getString(3),
                         row.getString(4), row.getString(5), row.getString(6), row.getString(7),
                         row.getTimestamp(8).toInstant()))
                 .list();
-        return new Page(entries, total, (total + PAGE - 1) / PAGE);
+    }
+
+    // A null value leaves its condition open.
+    private static Map<String, Object> values(Filter filter) {
+        boolean system = "system".equals(filter.who());
+        Map<String, Object> values = new HashMap<>();
+        values.put("from", filter.from() == null ? null : Timestamp.from(filter.from()));
+        values.put("before", filter.before() == null ? null : Timestamp.from(filter.before()));
+        values.put("system", system);
+        values.put("who", system || filter.who() == null ? null : UUID.fromString(filter.who()));
+        values.put("kind", filter.kind());
+        return values;
     }
 }
