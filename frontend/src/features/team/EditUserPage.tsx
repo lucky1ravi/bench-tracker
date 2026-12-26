@@ -7,7 +7,9 @@ import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
 import { Problem } from "../../components/Problem";
 import { Reactivate } from "./Reactivate";
+import { ResetAuthenticator } from "./ResetAuthenticator";
 import { ROLE_NAMES } from "./roles";
+import { TemporaryPassword } from "./TemporaryPassword";
 
 type Details = Pick<Member, "name" | "email" | "role">;
 
@@ -129,6 +131,16 @@ export function EditUserPage({ myEmail }: { myEmail: string }) {
             </p>
           )}
           <DetailsForm key={member.id} member={member} />
+          <TemporaryPassword
+            key={`password-${member.id}`}
+            member={member}
+            own={member.email === myEmail}
+          />
+          <ResetAuthenticator
+            key={`phone-${member.id}`}
+            member={member}
+            own={member.email === myEmail}
+          />
           <Reactivate key={`access-${member.id}`} member={member} />
         </>
       )}

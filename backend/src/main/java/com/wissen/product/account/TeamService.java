@@ -87,25 +87,33 @@ public class TeamService {
         }
     }
 
-    /** For a forgotten password or a lost phone without recovery codes. */
-    public void resetSignIn(UUID company, UUID actor, UUID user, String temporary) {
-        if (actor.equals(user)) {
-            throw new AppException(HttpStatus.BAD_REQUEST,
-                    "Another admin has to reset your own sign-in.");
-        }
+    /** For a forgotten password. The authenticator and a running lock stay as they are. */
+    public void setTemporaryPassword(UUID company, UUID actor, UUID user, String temporary) {
+        refuseOwn(actor, user, "Another admin has to set a temporary password for you.");
         PasswordRules.check(temporary);
         String hash = passwords.encode(temporary);
         scope.run(company, () -> {
             lockAdmins(actor);
             Account account = locked(user);
-            accounts.resetSignIn(user, hash);
-            recoveryCodes.removeAll(user);
-            History.Who admin = who(actor);
-            history.add(company, admin, account.asSubject(), "Password", null, "Password changed");
-            if (account.secondFactorConfirmed()) {
-                history.add(company, admin, account.asSubject(), "Sign-in reset",
-                        "Authenticator set up", "Reset");
+            accounts.setTemporaryPassword(user, hash);
+            history.add(company, who(actor), account.asSubject(), "Password",
+                    null, "Password changed");
+        });
+    }
+
+    /** For a lost phone. The password and a running lock stay as they are. */
+    public void resetAuthenticator(UUID company, UUID actor, UUID user) {
+        refuseOwn(actor, user, "Another admin has to reset your own authenticator.");
+        scope.run(company, () -> {
+            lockAdmins(actor);
+            Account account = locked(user);
+            if (!account.secondFactorConfirmed()) {
+                return;
             }
+            accounts.removeSecondFactor(user);
+            recoveryCodes.removeAll(user);
+            history.add(company, who(actor), account.asSubject(), "Sign-in reset",
+                    "Authenticator set up", "Reset");
         });
     }
 
@@ -134,6 +142,13 @@ public class TeamService {
             history.add(company, who(actor), account.asSubject(), "Status",
                     account.active() ? "Active" : "Deactivated", "Active");
         });
+    }
+
+    // What admins would do to their own sign-in goes through another admin.
+    private static void refuseOwn(UUID actor, UUID user, String message) {
+        if (actor.equals(user)) {
+            throw new AppException(HttpStatus.CONFLICT, "OWN_ACCOUNT", message);
+        }
     }
 
     private static void checkRole(Role role) {

@@ -85,24 +85,29 @@ class TeamTest extends ApiTest {
         api.perform(get("/api/me").with(as(member))).andExpect(status().isOk());
     }
 
-    private ResultActions reset(SignedInUser admin, UUID user, String temporary) throws Exception {
-        return api.perform(post("/api/team/" + user + "/reset-sign-in").with(as(admin)).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
+    private ResultActions temporaryPassword(SignedInUser admin, UUID user, String temporary)
+            throws Exception {
+        return api.perform(post("/api/team/" + user + "/temporary-password").with(as(admin))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"temporaryPassword\":\"" + temporary + "\"}"));
     }
 
+    private ResultActions resetAuthenticator(SignedInUser admin, UUID user) throws Exception {
+        return api.perform(post("/api/team/" + user + "/reset-authenticator").with(as(admin))
+                .with(csrf()));
+    }
+
     @Test
-    void anAdminResetsSomeonesSignInAndTheirSessionEnds() throws Exception {
+    void aTemporaryPasswordEndsTheSessionAndMustBeReplaced() throws Exception {
         SignedInUser admin = company("Reset");
         SignedInUser member = user(admin.companyId(), Role.MEMBER);
         api.perform(get("/api/me").with(as(member))).andExpect(status().isOk());
-        reset(admin, member.id(), "short").andExpect(status().isBadRequest());
-        reset(admin, member.id(), "temporary-words-2").andExpect(status().isNoContent());
+        temporaryPassword(admin, member.id(), "short").andExpect(status().isBadRequest());
+        temporaryPassword(admin, member.id(), "temporary-words-2").andExpect(status().isNoContent());
 
         api.perform(get("/api/me").with(as(member))).andExpect(status().isUnauthorized());
         Account after = scope.call(admin.companyId(), () -> accounts.byId(member.id()).orElseThrow());
         assertThat(after.mustChangePassword()).isTrue();
-        assertThat(after.secondFactorConfirmed()).isFalse();
         assertThat(passwords.matches("temporary-words-2", after.passwordHash())).isTrue();
         api.perform(get("/api/history").with(as(admin)))
                 .andExpect(jsonPath("$.entries[0].field").value("Password"))
@@ -110,11 +115,44 @@ class TeamTest extends ApiTest {
     }
 
     @Test
+    void resettingWithNoAuthenticatorChangesNothing() throws Exception {
+        SignedInUser admin = company("None set up");
+        SignedInUser member = user(admin.companyId(), Role.MEMBER);
+        resetAuthenticator(admin, member.id()).andExpect(status().isNoContent());
+
+        api.perform(get("/api/me").with(as(member))).andExpect(status().isOk());
+        api.perform(get("/api/history").with(as(admin))).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void theListSaysWhoHasAnAuthenticatorAndAResetRemovesItOnly() throws Exception {
+        SignedInUser admin = company("Phone");
+        SignedInUser member = user(admin.companyId(), Role.MEMBER);
+        scope.run(admin.companyId(), () -> {
+            accounts.setSecondFactorSecret(member.id(), "locked secret");
+            accounts.acceptSecondFactor(member.id(), 1);
+        });
+        String listed = "$[?(@.id == '" + member.id() + "')].authenticatorSetUp";
+        api.perform(get("/api/team").with(as(admin))).andExpect(jsonPath(listed).value(true));
+        Account before = scope.call(admin.companyId(), () -> accounts.byId(member.id()).orElseThrow());
+
+        resetAuthenticator(admin, member.id()).andExpect(status().isNoContent());
+
+        api.perform(get("/api/team").with(as(admin))).andExpect(jsonPath(listed).value(false));
+        Account after = scope.call(admin.companyId(), () -> accounts.byId(member.id()).orElseThrow());
+        assertThat(after.passwordHash()).isEqualTo(before.passwordHash());
+        assertThat(after.mustChangePassword()).isEqualTo(before.mustChangePassword());
+        assertThat(after.secondFactorSecret()).isNull();
+    }
+
+    @Test
     void nobodyResetsTheirOwnSignInAndAMemberResetsNobody() throws Exception {
         SignedInUser admin = company("Own");
         SignedInUser member = user(admin.companyId(), Role.MEMBER);
-        reset(admin, admin.id(), "temporary-words-3").andExpect(status().isBadRequest());
-        reset(member, admin.id(), "temporary-words-3").andExpect(status().isForbidden());
+        temporaryPassword(admin, admin.id(), "temporary-words-3").andExpect(status().isConflict());
+        resetAuthenticator(admin, admin.id()).andExpect(status().isConflict());
+        temporaryPassword(member, admin.id(), "temporary-words-3").andExpect(status().isForbidden());
+        resetAuthenticator(member, admin.id()).andExpect(status().isForbidden());
     }
 
     @Test

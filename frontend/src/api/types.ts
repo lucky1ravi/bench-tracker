@@ -27,6 +27,7 @@ export interface Member {
   name: string;
   role: Role;
   active: boolean;
+  authenticatorSetUp: boolean;
 }
 
 /** One changed field. A value is null when there was none. */

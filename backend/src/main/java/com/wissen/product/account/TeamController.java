@@ -35,7 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TeamController {
 
-    record Member(UUID id, String email, String name, Role role, boolean active) {
+    record Member(UUID id, String email, String name, Role role, boolean active,
+            boolean authenticatorSetUp) {
     }
 
     // The page shows these as they are, so they say what to correct and never repeat what was typed.
@@ -85,11 +86,11 @@ public class TeamController {
     record Added(UUID id) {
     }
 
-    record Reset(@NotNull(message = NO_PASSWORD) String temporaryPassword) {
+    record Temporary(@NotNull(message = NO_PASSWORD) String temporaryPassword) {
 
         @Override
         public String toString() {
-            return "Reset[]";
+            return "Temporary[]";
         }
     }
 
@@ -110,7 +111,8 @@ public class TeamController {
     @GetMapping
     List<Member> members(@AuthenticationPrincipal SignedInUser user) {
         return team.members(user.companyId()).stream()
-                .map(a -> new Member(a.id(), a.email(), a.name(), a.role(), a.active()))
+                .map(a -> new Member(a.id(), a.email(), a.name(), a.role(), a.active(),
+                        a.secondFactorConfirmed()))
                 .toList();
     }
 
@@ -138,11 +140,17 @@ public class TeamController {
         team.edit(user.companyId(), user.id(), id, changes.email(), changes.name(), changes.role());
     }
 
-    @PostMapping("/{id}/reset-sign-in")
+    @PostMapping("/{id}/temporary-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void resetSignIn(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id,
-            @Valid @RequestBody Reset reset) {
-        team.resetSignIn(user.companyId(), user.id(), id, reset.temporaryPassword());
+    void setTemporaryPassword(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id,
+            @Valid @RequestBody Temporary temporary) {
+        team.setTemporaryPassword(user.companyId(), user.id(), id, temporary.temporaryPassword());
+    }
+
+    @PostMapping("/{id}/reset-authenticator")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetAuthenticator(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id) {
+        team.resetAuthenticator(user.companyId(), user.id(), id);
     }
 
     @PostMapping("/{id}/deactivate")

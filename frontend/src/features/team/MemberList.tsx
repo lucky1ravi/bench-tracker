@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { get, post } from "../../api/client";
 import type { Member } from "../../api/types";
-import { ResetSignIn } from "./ResetSignIn";
 import { ROLE_NAMES } from "./roles";
 
 // On a phone each user is a card, and each value carries its column's name.
@@ -72,16 +71,13 @@ export function MemberList({ myEmail }: { myEmail: string }) {
                     Edit {member.name}
                   </Link>
                   {member.active && member.email !== myEmail && (
-                    <>
-                      <button
-                        type="button"
-                        className="underline"
-                        onClick={() => deactivate.mutate(member.id)}
-                      >
-                        Deactivate {member.name}
-                      </button>
-                      <ResetSignIn member={member} />
-                    </>
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => deactivate.mutate(member.id)}
+                    >
+                      Deactivate {member.name}
+                    </button>
                   )}
                 </div>
               </td>
