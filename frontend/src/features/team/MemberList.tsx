@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { get, post } from "../../api/client";
 import type { Member } from "../../api/types";
+import { Field } from "../../components/Field";
 import { ROLE_NAMES } from "./roles";
+
+// The same accented letter can be stored in two ways, so both sides are brought to one.
+const comparable = (value: string) => value.normalize("NFC").toLowerCase();
 
 // On a phone each user is a card, and each value carries its column's name.
 const CELL =
@@ -10,6 +15,7 @@ const CELL =
 
 export function MemberList({ myEmail }: { myEmail: string }) {
   const queries = useQueryClient();
+  const [search, setSearch] = useState("");
   const team = useQuery({ queryKey: ["team"], queryFn: () => get<Member[]>("/api/team") });
   const deactivate = useMutation({
     mutationFn: (id: string) => post(`/api/team/${id}/deactivate`),
@@ -30,6 +36,10 @@ export function MemberList({ myEmail }: { myEmail: string }) {
   if (!team.data) {
     return loadError;
   }
+  const words = comparable(search.trim());
+  const found = team.data.filter(
+    (member) => comparable(member.name).includes(words) || comparable(member.email).includes(words),
+  );
   return (
     <>
       {loadError}
@@ -38,53 +48,66 @@ export function MemberList({ myEmail }: { myEmail: string }) {
           Could not save. {deactivate.error.message}
         </p>
       )}
-      <table className="w-full border border-line bg-white text-left max-sm:block">
-        <thead className="max-sm:hidden">
-          <tr className="border-b border-line">
-            <th className="p-3">Name</th>
-            <th className="p-3">Work email</th>
-            <th className="p-3">Role</th>
-            <th className="p-3">Status</th>
-            <th className="p-3">
-              <span className="sr-only">Action</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="max-sm:block">
-          {team.data.map((member) => (
-            <tr key={member.id} className="border-b border-line max-sm:block max-sm:py-2">
-              <td data-label="Name" className={`${CELL} font-medium [overflow-wrap:anywhere]`}>
-                {member.name}
-              </td>
-              <td data-label="Work email" className={`${CELL} [overflow-wrap:anywhere]`}>
-                {member.email}
-              </td>
-              <td data-label="Role" className={CELL}>
-                {ROLE_NAMES[member.role]}
-              </td>
-              <td data-label="Status" className={CELL}>
-                {member.active ? "Active" : "Deactivated"}
-              </td>
-              <td className="p-3 max-sm:block max-sm:py-1">
-                <div className="flex flex-wrap gap-3">
-                  <Link to={`/team/${member.id}`} className="underline">
-                    Edit {member.name}
-                  </Link>
-                  {member.active && member.email !== myEmail && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => deactivate.mutate(member.id)}
-                    >
-                      Deactivate {member.name}
-                    </button>
-                  )}
-                </div>
-              </td>
+      <Field
+        label="Search by name or email"
+        type="search"
+        autoComplete="off"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {words && found.length === 0 ? (
+        <p role="status" className="border border-line bg-white p-3">
+          No users match
+        </p>
+      ) : (
+        <table className="w-full border border-line bg-white text-left max-sm:block">
+          <thead className="max-sm:hidden">
+            <tr className="border-b border-line">
+              <th className="p-3">Name</th>
+              <th className="p-3">Work email</th>
+              <th className="p-3">Role</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">
+                <span className="sr-only">Action</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="max-sm:block">
+            {found.map((member) => (
+              <tr key={member.id} className="border-b border-line max-sm:block max-sm:py-2">
+                <td data-label="Name" className={`${CELL} font-medium [overflow-wrap:anywhere]`}>
+                  {member.name}
+                </td>
+                <td data-label="Work email" className={`${CELL} [overflow-wrap:anywhere]`}>
+                  {member.email}
+                </td>
+                <td data-label="Role" className={CELL}>
+                  {ROLE_NAMES[member.role]}
+                </td>
+                <td data-label="Status" className={CELL}>
+                  {member.active ? "Active" : "Deactivated"}
+                </td>
+                <td className="p-3 max-sm:block max-sm:py-1">
+                  <div className="flex flex-wrap gap-3">
+                    <Link to={`/team/${member.id}`} className="underline">
+                      Edit {member.name}
+                    </Link>
+                    {member.active && member.email !== myEmail && (
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => deactivate.mutate(member.id)}
+                      >
+                        Deactivate {member.name}
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }
