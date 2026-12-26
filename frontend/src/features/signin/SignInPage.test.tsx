@@ -45,17 +45,14 @@ describe("signing in", () => {
     expect(await screen.findByLabelText("Six-digit code from your app")).toBeDefined();
   });
 
-  it("leads from a recovery code to setting up the new phone", async () => {
-    server(
-      [200, { next: "CODE" }],
-      [200, { next: "SET_UP_CODE" }],
-      [200, { secret: "ABC234", address: "otpauth://totp/x?secret=ABC234" }],
-    );
-    const user = await signIn();
+  it("signs in with a recovery code", async () => {
+    const done = vi.fn();
+    server([200, { next: "CODE" }], [200, { recoveryCodes: [] }]);
+    const user = await signIn(done);
     await user.click(await screen.findByRole("button", { name: "I don't have my phone" }));
     await user.type(screen.getByLabelText("Recovery code"), "AAAA-BBBB-CCCC-DDDD");
     await user.click(screen.getByRole("button", { name: "Use this code" }));
-    expect(await screen.findByText(/Or type this key/)).toBeDefined();
+    await vi.waitFor(() => expect(done).toHaveBeenCalled());
   });
 
   it("shows new recovery codes once, before going on", async () => {

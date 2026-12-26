@@ -12,7 +12,7 @@ import { RecoveryStep } from "./RecoveryStep";
 
 type Step = NextStep | "PASSWORD" | "RECOVERY" | "FORGOT";
 
-export function SignInPage({ onDone }: { onDone: () => void }) {
+export function SignInPage({ ended, onDone }: { ended?: boolean; onDone: () => void }) {
   const options = useQuery({
     queryKey: ["sign-in-options"],
     queryFn: () => get<SignInOptions>("/api/sign-in/options"),
@@ -41,12 +41,16 @@ export function SignInPage({ onDone }: { onDone: () => void }) {
         <>
           {step === "PASSWORD" && (
             <>
+              {ended && <p role="status">Your sign-in has ended. Please sign in again.</p>}
               {companyRefused && (
                 <p role="alert" className="text-danger">
                   Your company sign-in didn't work. Ask an admin to add you.
                 </p>
               )}
               <PasswordStep onNext={setStep} />
+              {ended && (
+                <p className="text-sm text-soft">A sign-in ends after 30 minutes without use.</p>
+              )}
               {options.data?.passwordReset && (
                 <button type="button" className="underline" onClick={() => setStep("FORGOT")}>
                   Forgot your password?
@@ -77,7 +81,7 @@ export function SignInPage({ onDone }: { onDone: () => void }) {
           )}
           {step === "RECOVERY" && (
             <>
-              <RecoveryStep onNext={setStep} />
+              <RecoveryStep onDone={signedIn} />
               <p className="text-sm text-soft">No codes either? Ask an admin to reset your sign-in.</p>
             </>
           )}

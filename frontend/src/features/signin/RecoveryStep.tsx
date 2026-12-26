@@ -1,16 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { post } from "../../api/client";
-import type { NextStep } from "../../api/types";
+import type { SignedIn } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
 import { Problem } from "../../components/Problem";
 
-/** For a lost phone: one saved code, and then the new phone is set up. */
-export function RecoveryStep({ onNext }: { onNext: (next: NextStep) => void }) {
+/** Without the phone: one saved code signs in. */
+export function RecoveryStep({ onDone }: { onDone: (answer: SignedIn) => void }) {
   const recover = useMutation({
-    mutationFn: (code: string) => post<{ next: NextStep }>("/api/sign-in/recovery", { code }),
-    onSuccess: (answer) => onNext(answer.next),
+    mutationFn: (code: string) => post<SignedIn>("/api/sign-in/recovery", { code }),
+    onSuccess: onDone,
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -1,5 +1,6 @@
 package com.wissen.product.account;
 
+import com.wissen.product.auth.PasswordWork;
 import com.wissen.product.data.CompanyScope;
 import com.wissen.product.history.History;
 import com.wissen.product.web.AppException;
@@ -11,7 +12,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /** The users of one company, as its admins look after them. */
@@ -23,7 +23,7 @@ public class TeamService {
     private final AccountRepository accounts;
     private final RecoveryCodeRepository recoveryCodes;
     private final History history;
-    private final PasswordEncoder passwords;
+    private final PasswordWork passwords;
 
     /** By name, as people read it: an accent or a small letter doesn't move a name to the end. */
     public List<Account> members(UUID company) {

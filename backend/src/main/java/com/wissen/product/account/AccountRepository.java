@@ -47,6 +47,14 @@ public class AccountRepository {
                 .optional();
     }
 
+    /** Holds the user's row until the transaction ends, so that changes to it take turns. */
+    public Optional<Account> lockById(UUID id) {
+        return database.sql(COLUMNS + "WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(this::account)
+                .optional();
+    }
+
     public List<Account> all() {
         return database.sql(COLUMNS + "ORDER BY name, email").query(this::account).list();
     }
@@ -94,12 +102,6 @@ public class AccountRepository {
                 .update();
     }
 
-    public void clearFailures(UUID id) {
-        database.sql("UPDATE users SET failed_sign_ins = 0, locked_until = NULL WHERE id = :id")
-                .param("id", id)
-                .update();
-    }
-
     /** As new: a temporary password, no second factor, and every session over. */
     public void resetSignIn(UUID id, String passwordHash) {
         database.sql("""
@@ -123,6 +125,13 @@ public class AccountRepository {
                         WHERE id = :id
                         """)
                 .param("step", step)
+                .param("id", id)
+                .update();
+    }
+
+    /** After a complete sign-in, wrong tries count from zero. */
+    public void clearFailures(UUID id) {
+        database.sql("UPDATE users SET failed_sign_ins = 0, locked_until = NULL WHERE id = :id")
                 .param("id", id)
                 .update();
     }
