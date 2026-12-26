@@ -11,6 +11,7 @@ import { HomePage } from "./features/home/HomePage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
 import { AddUserPage } from "./features/team/AddUserPage";
+import { EditUserPage } from "./features/team/EditUserPage";
 import { TeamPage } from "./features/team/TeamPage";
 
 /** So that whoever signs in next starts on their home page, not on the screen left open. */
@@ -86,6 +87,7 @@ export function App() {
             <>
               <Route path="team" element={<TeamPage myEmail={me.data.email} />} />
               <Route path="team/add" element={<AddUserPage />} />
+              <Route path="team/:id" element={<EditUserPage myEmail={me.data.email} />} />
               <Route path="history" element={<HistoryPage />} />
             </>
           ) : (

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { get, post } from "../../api/client";
 import type { Member } from "../../api/types";
 import { ResetSignIn } from "./ResetSignIn";
@@ -66,18 +67,23 @@ export function MemberList({ myEmail }: { myEmail: string }) {
                 {member.active ? "Active" : "Deactivated"}
               </td>
               <td className="p-3 max-sm:block max-sm:py-1">
-                {member.active && member.email !== myEmail && (
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => deactivate.mutate(member.id)}
-                    >
-                      Deactivate {member.name}
-                    </button>
-                    <ResetSignIn member={member} />
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-3">
+                  <Link to={`/team/${member.id}`} className="underline">
+                    Edit {member.name}
+                  </Link>
+                  {member.active && member.email !== myEmail && (
+                    <>
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => deactivate.mutate(member.id)}
+                      >
+                        Deactivate {member.name}
+                      </button>
+                      <ResetSignIn member={member} />
+                    </>
+                  )}
+                </div>
               </td>
             </tr>
           ))}

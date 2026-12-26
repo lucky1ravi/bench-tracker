@@ -19,6 +19,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -60,6 +61,25 @@ public class TeamController {
         }
     }
 
+    /** Only the fields to change; the others are null. The rules are those for adding. */
+    record Changes(
+            @Size(min = 1, message = NO_EMAIL) @Email(message = NO_EMAIL)
+            @Size(max = 254, message = NO_EMAIL) String email,
+            @Size(min = 1, message = NO_NAME)
+            @Size(max = 100, message = "Use a name of at most 100 characters.") String name,
+            Role role) {
+
+        Changes {
+            email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
+            name = name == null ? null : name.strip();
+        }
+
+        @Override
+        public String toString() {
+            return "Changes[role=" + role + "]";
+        }
+    }
+
     record Added(UUID id) {
     }
 
@@ -97,6 +117,13 @@ public class TeamController {
     Added add(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody NewMember member) {
         return new Added(team.add(user.companyId(), user.id(), member.email(), member.name(),
                 member.role(), member.temporaryPassword()));
+    }
+
+    @PatchMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void edit(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id,
+            @Valid @RequestBody Changes changes) {
+        team.edit(user.companyId(), user.id(), id, changes.email(), changes.name(), changes.role());
     }
 
     @PostMapping("/{id}/reset-sign-in")

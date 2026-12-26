@@ -144,8 +144,38 @@ public class AccountRepository {
                 .update();
     }
 
+    /** Ends every sign-in for good, so that none comes back to life after a reactivation. */
     public void deactivate(UUID id) {
-        database.sql("UPDATE users SET active = false WHERE id = :id").param("id", id).update();
+        database.sql("""
+                        UPDATE users SET active = false, sign_in_resets = sign_in_resets + 1
+                        WHERE id = :id
+                        """)
+                .param("id", id)
+                .update();
+    }
+
+    /**
+     * Holds every active admin until the transaction ends. Changes to users take them
+     * first and in id order, so that two admins can't remove each other at once.
+     */
+    public List<Account> lockActiveAdmins() {
+        return database.sql(COLUMNS + "WHERE role = 'ADMIN' AND active ORDER BY id FOR UPDATE")
+                .query(this::account)
+                .list();
+    }
+
+    public void edit(UUID id, String email, String name, Role role, boolean endSignIns) {
+        database.sql("""
+                        UPDATE users SET email = :email, name = :name, role = :role,
+                               sign_in_resets = sign_in_resets + :ended
+                        WHERE id = :id
+                        """)
+                .param("email", email)
+                .param("name", name)
+                .param("role", role.name())
+                .param("ended", endSignIns ? 1 : 0)
+                .param("id", id)
+                .update();
     }
 
     private Account account(ResultSet row, int number) throws SQLException {

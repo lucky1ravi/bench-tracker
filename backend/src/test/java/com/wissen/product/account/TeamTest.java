@@ -125,6 +125,6 @@ class TeamTest extends ApiTest {
                 .andExpect(status().isNoContent());
         api.perform(get("/api/me").with(as(member))).andExpect(status().isUnauthorized());
         api.perform(post("/api/team/" + admin.id() + "/deactivate").with(as(admin)).with(csrf()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
     }
 }

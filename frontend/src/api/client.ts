@@ -50,8 +50,16 @@ export async function get<T>(path: string): Promise<T> {
 }
 
 export async function post<T>(path: string, data?: unknown): Promise<T> {
+  return send<T>("POST", path, data);
+}
+
+export async function patch<T>(path: string, data: unknown): Promise<T> {
+  return send<T>("PATCH", path, data);
+}
+
+async function send<T>(method: string, path: string, data: unknown): Promise<T> {
   return (await call(path, {
-    method: "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
       "X-XSRF-TOKEN": antiForgeryToken(),
