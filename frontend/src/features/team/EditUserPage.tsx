@@ -6,6 +6,7 @@ import type { Member } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
 import { Problem } from "../../components/Problem";
+import { Reactivate } from "./Reactivate";
 import { ROLE_NAMES } from "./roles";
 
 type Details = Pick<Member, "name" | "email" | "role">;
@@ -128,6 +129,7 @@ export function EditUserPage({ myEmail }: { myEmail: string }) {
             </p>
           )}
           <DetailsForm key={member.id} member={member} />
+          <Reactivate key={`access-${member.id}`} member={member} />
         </>
       )}
     </div>

@@ -125,6 +125,17 @@ public class TeamService {
         });
     }
 
+    /** The role, password and authenticator are still there. An active user stays as they are. */
+    public void reactivate(UUID company, UUID actor, UUID user) {
+        scope.run(company, () -> {
+            lockAdmins(actor);
+            Account account = locked(user);
+            accounts.reactivate(user);
+            history.add(company, who(actor), account.asSubject(), "Status",
+                    account.active() ? "Active" : "Deactivated", "Active");
+        });
+    }
+
     private static void checkRole(Role role) {
         if (role == Role.MEMBER) {
             throw new AppException(HttpStatus.BAD_REQUEST, "Choose a role.");
