@@ -25,17 +25,24 @@ export function whenSignedOut(listener: () => void): () => void {
   };
 }
 
-async function call(path: string, init: RequestInit): Promise<unknown> {
+const NO_CONNECTION = "There is no connection. Check it and try again.";
+
+async function request(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, { credentials: "same-origin", ...init });
   } catch {
-    throw new ApiError(0, "There is no connection. Check it and try again.");
+    throw new ApiError(0, NO_CONNECTION);
   }
   // At the sign-in steps, 401 means a refused try, which the step shows itself.
   if (response.status === 401 && !path.startsWith("/api/sign-in")) {
     signedOut();
   }
+  return response;
+}
+
+async function call(path: string, init: RequestInit): Promise<unknown> {
+  const response = await request(path, init);
   const text = await response.text();
   const body: unknown = text ? JSON.parse(text) : null;
   if (!response.ok) {
@@ -43,6 +50,25 @@ async function call(path: string, init: RequestInit): Promise<unknown> {
     throw new ApiError(response.status, detail ?? "That didn't work. Try again.");
   }
   return body;
+}
+
+/** Saves a file from the server, and only when all of it has arrived. */
+export async function download(path: string, filename: string): Promise<void> {
+  const response = await request(path, {});
+  if (!response.ok) {
+    throw new ApiError(response.status, "That didn't work. Try again.");
+  }
+  let file: Blob;
+  try {
+    file = await response.blob();
+  } catch {
+    throw new ApiError(0, NO_CONNECTION);
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 export async function get<T>(path: string): Promise<T> {

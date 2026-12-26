@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.wissen.product.auth.SignedInUser;
 import com.wissen.product.support.ApiTest;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +65,32 @@ class HistoryTest extends ApiTest {
                 .andExpect(jsonPath("$.entries[0].field").value("Status"))
                 .andExpect(jsonPath("$.entries[0].oldValue").value("Active"))
                 .andExpect(jsonPath("$.entries[0].newValue").value("Deactivated"));
+    }
+
+    @Test
+    void aNewKindIsFoundByItsFilterAndItsFileRunsNoFormula() throws Exception {
+        SignedInUser admin = company("Kinds");
+        scope.run(admin.companyId(), () -> {
+            history.add(admin.companyId(), History.Who.SYSTEM,
+                    new History.Subject("Invoice", UUID.randomUUID(), "=1+1"), "Note",
+                    null, "  @say \"hi\", Chloé");
+            history.add(admin.companyId(), History.Who.SYSTEM,
+                    new History.Subject("Thing", UUID.randomUUID(), "A thing"), "Note", null, "x");
+        });
+        api.perform(get("/api/history?kind=Invoice&who=system").with(as(admin)))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.entries[0].record").value("=1+1"));
+        String file = api.perform(get("/api/history/csv?kind=Invoice").with(as(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(file).startsWith("\uFEFF\"Time (UTC)\",")
+                .contains("\"Invoice\",\"'=1+1\",\"Note\",\"\",\"'  @say \"\"hi\"\", Chloé\"\r\n")
+                .doesNotContain("Thing");
+        for (String wrong : new String[] {"from=yesterday", "before=%2B999999-01-01T00:00:00Z",
+            "from=2020-01-01T00:00:00Z&before=2020-01-01T00:00:00Z"}) {
+            api.perform(get(URI.create("/api/history?" + wrong)).with(as(admin)))
+                    .andExpect(jsonPath("$.code").value("DATES_WRONG"));
+        }
     }
 
     @Test
