@@ -47,8 +47,16 @@ You need Terraform 1.9 or newer and the AWS CLI, signed in to your AWS account.
    `TASK_COUNT` (2 for production). Set who may approve, where your plan offers it.
 8. Actions, Release, Run workflow.
 
-The admin's first password is in Secrets Manager, under the name in the output
-`first_admin_password_secret`. You change it at the first sign-in.
+A normal start on AWS creates no user. After the first release, create the users once:
+
+1. `terraform apply -var-file=staging.tfvars -var="setup_image_tag=FULL-COMMIT"`.
+2. By hand, put 8 different temporary passwords into the secret `NAME/setup-passwords`, as
+   one JSON object from email to password. The emails are in `SampleUsers.java`.
+3. Start the task `NAME-setup` once with `aws ecs run-task`, on the service's network. Its
+   log must say `Setup made 8 users.`
+4. Delete the secret, and have both admins sign in right away.
+
+The secret under the output `first_admin_password_secret` is not used on AWS any more.
 
 For production, use `production.tfvars` with `environment = "production"`,
 `task_count = 2`, and its own state key.

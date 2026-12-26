@@ -72,10 +72,6 @@ variable "first_company" {
   default = "My company"
 }
 
-variable "first_admin_email" {
-  type = string
-}
-
 variable "alarm_email" {
   description = "Gets a mail when the app fails."
   type        = string
