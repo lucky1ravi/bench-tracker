@@ -1,5 +1,6 @@
 package com.wissen.product.data;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.wissen.product.support.ApiTest;
@@ -20,15 +21,31 @@ class DatabaseRulesTest extends ApiTest {
         "TRUNCATE users CASCADE",
         "UPDATE history SET new_value = 'other'",
         "DELETE FROM history",
-        "TRUNCATE history"
+        "TRUNCATE history",
+        "DELETE FROM skills",
+        "TRUNCATE skills CASCADE",
+        "DELETE FROM positions",
+        "TRUNCATE positions CASCADE",
+        "TRUNCATE position_skills"
     })
-    void theAppCannotRemoveUsersOrAlterHistory(String command) throws SQLException {
-        String address = "jdbc:postgresql://localhost:" + databasePort() + "/postgres";
-        try (Connection app = DriverManager.getConnection(address, "app", "only-for-tests");
-                Statement ask = app.createStatement()) {
+    void theAppCannotRemoveRecordsOrAlterHistory(String command) throws SQLException {
+        try (Connection app = appLogin(); Statement ask = app.createStatement()) {
             assertThatThrownBy(() -> ask.execute(command))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("permission denied");
         }
+    }
+
+    @Test
+    void theAppCanTakeASkillOffAPosition() throws SQLException {
+        try (Connection app = appLogin(); Statement ask = app.createStatement()) {
+            assertThatCode(() -> ask.execute("DELETE FROM position_skills"))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    private static Connection appLogin() throws SQLException {
+        String address = "jdbc:postgresql://localhost:" + databasePort() + "/postgres";
+        return DriverManager.getConnection(address, "app", "only-for-tests");
     }
 }
