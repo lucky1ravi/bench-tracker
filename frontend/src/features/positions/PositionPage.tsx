@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError, get } from "../../api/client";
 import type { Position } from "../../api/types";
-import { day, STATUS_NAMES } from "./words";
+import { StatusBadge } from "./StatusBadge";
+import { day } from "./words";
 
 /** One position with its values. */
 export function PositionPage() {
@@ -14,12 +15,20 @@ export function PositionPage() {
     queryFn: () => get<Position>(`/api/positions/${encodeURIComponent(id)}`),
     retry: false,
   });
+  const back = (
+    <p>
+      <Link to="/positions" className="underline">
+        Back to positions
+      </Link>
+    </p>
+  );
   // 400 is an id that can't be read. To the person both mean the same.
   const missing =
     position.error instanceof ApiError && [400, 404].includes(position.error.status);
   if (missing) {
     return (
       <div className="space-y-4">
+        {back}
         <h1 className="text-2xl font-semibold">Position not found</h1>
         <p className="rounded border border-line bg-white p-3">
           There is no position at this address.
@@ -30,6 +39,7 @@ export function PositionPage() {
   const one = position.data;
   return (
     <div className="space-y-4">
+      {back}
       {saved && (
         <p role="status" className="rounded border border-brand bg-white p-3">
           Position saved
@@ -54,10 +64,10 @@ export function PositionPage() {
               ["Title", one.title],
               ["Skills", one.skills.map((skill) => skill.name).join(", ")],
               ["Location", one.location],
-              ["Status", STATUS_NAMES[one.status]],
+              ["Status", <StatusBadge status={one.status} />],
               ["Date opened", day(one.dateOpened)],
-            ].map(([label, value]) => (
-              <div key={label} className="contents">
+            ].map(([label, value], index) => (
+              <div key={index} className="contents">
                 <dt className="text-soft">{label}</dt>
                 <dd className="mb-2 min-w-0 sm:mb-0">{value}</dd>
               </div>

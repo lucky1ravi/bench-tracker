@@ -1,3 +1,4 @@
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, expect, it, vi } from "vitest";
 import {
@@ -130,6 +131,20 @@ it("says soon that there is no such position", async () => {
   benchServer({ role: "DELIVERY_MANAGER" });
   await start(`#/positions/${uuid(999)}`);
   await sees("Position not found");
+}, 60000);
+
+it("[REQ-14.c] keeps a skill added on the form after Cancel, and saves no position", async () => {
+  const server = benchServer();
+  await start("#/positions/add");
+  await write(NEW_SKILL, "Terraform");
+  await press(ADD_SKILL);
+  await button(/remove terraform/i);
+  await press(/^cancel$/i);
+  await sees("There are no positions yet");
+  await userEvent.click(await screen.findByRole("link", { name: "Skills" }));
+  await sees("4 skills in one shared list");
+  await sees("Terraform");
+  expect(posts(server)).toHaveLength(0);
 }, 60000);
 
 // Last, because it leaves the address on another screen, which the apps of earlier tests follow.

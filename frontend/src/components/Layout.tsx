@@ -28,9 +28,14 @@ export function Layout({ me, onSignOut }: Props) {
             Home
           </NavLink>
           {me.role !== "MEMBER" && (
-            <NavLink to="/skills" className={link}>
-              Skills
-            </NavLink>
+            <>
+              <NavLink to="/positions" className={link}>
+                Positions
+              </NavLink>
+              <NavLink to="/skills" className={link}>
+                Skills
+              </NavLink>
+            </>
           )}
           {me.role === "ADMIN" && (
             <>

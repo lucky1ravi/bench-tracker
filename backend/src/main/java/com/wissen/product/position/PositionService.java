@@ -34,6 +34,24 @@ public class PositionService {
     private final History history;
     private final Clock clock;
 
+    private static final int PAGE = 50;
+
+    /** One page of the list, with how many positions and pages there are in all. */
+    record Page(List<Position> entries, long total, long pages) {
+    }
+
+    /** The first page is 1. */
+    Page page(UUID company, int number) {
+        if (number < 1) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "There is no such page.");
+        }
+        return scope.call(company, () -> {
+            long total = positions.count();
+            return new Page(positions.newest(PAGE, (number - 1L) * PAGE), total,
+                    (total + PAGE - 1) / PAGE);
+        });
+    }
+
     public LocalDate today() {
         return LocalDate.now(clock.withZone(INDIA));
     }
