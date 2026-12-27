@@ -9,6 +9,7 @@ import { Problem } from "./components/Problem";
 import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { EditPositionPage } from "./features/positions/EditPositionPage";
+import { WithPositionId } from "./features/positions/NotFound";
 import { PositionForm } from "./features/positions/PositionForm";
 import { PositionPage } from "./features/positions/PositionPage";
 import { PositionsArea } from "./features/positions/PositionsArea";
@@ -127,13 +128,23 @@ export function App() {
                 me.data.role === "MEMBER" ? (
                   <NotAllowed />
                 ) : (
-                  <PositionPage canEdit={editsPositions} />
+                  <WithPositionId>
+                    <PositionPage canEdit={editsPositions} />
+                  </WithPositionId>
                 )
               }
             />
             <Route
               path=":id/edit"
-              element={editsPositions ? <EditPositionPage /> : <NotAllowed />}
+              element={
+                editsPositions ? (
+                  <WithPositionId>
+                    <EditPositionPage />
+                  </WithPositionId>
+                ) : (
+                  <NotAllowed />
+                )
+              }
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -10,9 +10,10 @@ import { StatusBadge } from "./StatusBadge";
 import { filterQuery, query, useView } from "./view";
 import { day } from "./words";
 
-// On a phone each position is a card, and each value carries its column's name.
+// On a phone or a narrow window each position is a card, and each value carries its column's
+// name: six columns are too tight there, and the status ran into the date.
 const CELL =
-  "p-2 align-top [overflow-wrap:anywhere] max-sm:flex max-sm:gap-3 max-sm:py-1 max-sm:before:w-24 max-sm:before:shrink-0 max-sm:before:text-soft max-sm:before:content-[attr(data-label)]";
+  "p-2 align-top [overflow-wrap:anywhere] max-md:flex max-md:gap-3 max-md:py-1 max-md:before:w-24 max-md:before:shrink-0 max-md:before:text-soft max-md:before:content-[attr(data-label)]";
 
 const COLUMNS: [string, string, (position: Position) => ReactNode][] = [
   [
@@ -24,10 +25,10 @@ const COLUMNS: [string, string, (position: Position) => ReactNode][] = [
       </Link>
     ),
   ],
-  ["Title", "w-[21%]", (position) => position.title],
+  ["Title", "w-[19%]", (position) => position.title],
   ["Skills", "w-[22%]", (position) => position.skills.map((skill) => skill.name).join(", ")],
   ["Location", "w-[16%]", (position) => position.location],
-  ["Status", "w-[11%]", (position) => <StatusBadge status={position.status} />],
+  ["Status", "w-[13%]", (position) => <StatusBadge status={position.status} />],
   ["Date opened", "w-[13%]", (position) => day(position.dateOpened)],
 ];
 
@@ -90,8 +91,8 @@ export function PositionsPage({ role }: { role: Role }) {
             {found.total === 1 ? "1 position" : `${found.total} positions`}, newest date opened
             first
           </p>
-          <table className="w-full table-fixed border border-line bg-white text-left text-sm max-sm:block">
-            <thead className="max-sm:hidden">
+          <table className="w-full table-fixed border border-line bg-white text-left text-sm max-md:block">
+            <thead className="max-md:hidden">
               <tr className="border-b border-line">
                 {COLUMNS.map(([name, width]) => (
                   <th key={name} className={`p-2 text-soft ${width}`}>
@@ -100,9 +101,9 @@ export function PositionsPage({ role }: { role: Role }) {
                 ))}
               </tr>
             </thead>
-            <tbody className="max-sm:block">
+            <tbody className="max-md:block">
               {found.entries.map((position) => (
-                <tr key={position.id} className="border-b border-line max-sm:block max-sm:py-2">
+                <tr key={position.id} className="border-b border-line max-md:block max-md:py-2">
                   {COLUMNS.map(([name, , value]) => (
                     <td key={name} data-label={name} className={CELL}>
                       {value(position)}
