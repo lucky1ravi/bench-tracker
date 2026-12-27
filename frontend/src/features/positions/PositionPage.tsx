@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { ApiError, get } from "../../api/client";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { get } from "../../api/client";
 import type { Position } from "../../api/types";
+import { Button } from "../../components/Button";
+import { BackToPositions, isMissing, NotFound } from "./NotFound";
 import { StatusBadge } from "./StatusBadge";
 import { day } from "./words";
 
 /** One position with its values. */
-export function PositionPage() {
+export function PositionPage({ canEdit }: { canEdit: boolean }) {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
   const saved = (useLocation().state as { saved?: boolean } | null)?.saved;
   // No repeats: a failure is said at once.
   const position = useQuery({
@@ -15,31 +18,13 @@ export function PositionPage() {
     queryFn: () => get<Position>(`/api/positions/${encodeURIComponent(id)}`),
     retry: false,
   });
-  const back = (
-    <p>
-      <Link to="/positions" className="underline">
-        Back to positions
-      </Link>
-    </p>
-  );
-  // 400 is an id that can't be read. To the person both mean the same.
-  const missing =
-    position.error instanceof ApiError && [400, 404].includes(position.error.status);
-  if (missing) {
-    return (
-      <div className="space-y-4">
-        {back}
-        <h1 className="text-2xl font-semibold">Position not found</h1>
-        <p className="rounded border border-line bg-white p-3">
-          There is no position at this address.
-        </p>
-      </div>
-    );
+  if (isMissing(position.error)) {
+    return <NotFound />;
   }
   const one = position.data;
   return (
     <div className="space-y-4">
-      {back}
+      <BackToPositions />
       {saved && (
         <p role="status" className="rounded border border-brand bg-white p-3">
           Position saved
@@ -57,7 +42,14 @@ export function PositionPage() {
       )}
       {one && (
         <>
-          <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{one.codeName}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">
+              {one.codeName}
+            </h1>
+            {canEdit && (
+              <Button onClick={() => void navigate(`/positions/${one.id}/edit`)}>Edit</Button>
+            )}
+          </div>
           <dl className="grid gap-x-6 gap-y-1 rounded border border-line bg-white p-4 [overflow-wrap:anywhere] sm:grid-cols-[auto_1fr]">
             {[
               ["Code name", one.codeName],

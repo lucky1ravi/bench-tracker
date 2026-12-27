@@ -151,4 +151,45 @@ class PositionTest extends BenchApi {
         assertThat(send(get("/api/positions/" + form.get("id")).with(as(b.admin()))).status())
                 .isEqualTo(404);
     }
+
+    @Test
+    void an_edit_logs_only_what_changed_and_an_unchanged_one_keeps_the_version() throws Exception {
+        Bench b = bench("Edit log");
+        String java = skill(b.recruiter(), "Java");
+        String aws = skill(b.recruiter(), "AWS");
+        String id = added(b.recruiter(),
+                position("Falcon", "Dev", "Pune", "OPEN", "2026-01-01", java, aws));
+        Map<String, Object> same = form(b.recruiter(), id);
+        same.put("skillIds", List.of(java, aws, java));
+
+        assertThat(putPosition(b.recruiter(), id, same).status()).isEqualTo(200);
+        assertThat(read(b.recruiter(), id)).containsEntry("version", 1);
+        Map<String, Object> fewer = form(b.recruiter(), id);
+        fewer.put("skillIds", List.of(java));
+        assertThat(putPosition(b.recruiter(), id, fewer).status()).isEqualTo(200);
+
+        assertThat(read(b.recruiter(), id)).containsEntry("version", 2);
+        assertThat(skillsOf(read(b.recruiter(), id))).containsExactly("Java");
+        assertThat(logOf(b.admin(), "Position")).extracting(Entry::text)
+                .hasSize(7)
+                .anyMatch(line -> line.endsWith("|Skills|AWS; Java|Java"));
+    }
+
+    @Test
+    void an_edit_is_held_to_the_limit_of_ids_and_to_the_company() throws Exception {
+        Bench own = bench("Edit own");
+        Bench other = bench("Edit other");
+        String theirs = skill(other.recruiter(), "Go");
+        String position = added(other.recruiter(),
+                position("Kite", "Dev", "Pune", "OPEN", "2026-01-01", theirs));
+        Map<String, Object> body = form(other.recruiter(), position);
+
+        assertThat(putPosition(own.recruiter(), position, body).status()).isEqualTo(404);
+        body.put("skillIds", Stream.generate(() -> UUID.randomUUID().toString()).limit(101).toList());
+        Answer tooMany = putPosition(other.recruiter(), position, body);
+
+        assertThat(tooMany.status()).isEqualTo(400);
+        assertThat(tooMany.body()).contains("at most 10 skills (it has 101)");
+        assertThat(skillsOf(read(other.recruiter(), position))).containsExactly("Go");
+    }
 }

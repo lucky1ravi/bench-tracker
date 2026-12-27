@@ -9,6 +9,14 @@ import java.util.UUID;
 public record Position(UUID id, String codeName, String title, List<Skill> skills, String location,
         PositionStatus status, LocalDate dateOpened, int version) {
 
+    Position withSkills(List<Skill> others) {
+        return new Position(id, codeName, title, others, location, status, dateOpened, version);
+    }
+
+    Position withVersion(int other) {
+        return new Position(id, codeName, title, skills, location, status, dateOpened, other);
+    }
+
     /** Whether both say the same, however often either was saved. */
     boolean sameValues(Position other) {
         return equals(new Position(other.id, other.codeName, other.title, other.skills,

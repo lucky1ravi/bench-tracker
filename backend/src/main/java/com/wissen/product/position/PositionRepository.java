@@ -71,6 +71,40 @@ class PositionRepository {
                 .optional();
     }
 
+    /** As byId, and nobody else can change the position until the transaction ends. */
+    Optional<Position> lockedById(UUID id) {
+        // Locked first, so that the values read next are those of the latest save.
+        database.sql("SELECT id FROM positions WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(UUID.class)
+                .optional();
+        return byId(id);
+    }
+
+    void update(Position position) {
+        database.sql("""
+                        UPDATE positions SET code_name = :codeName, title = :title,
+                               location = :location, location_key = :key, status = :status,
+                               opened_on = :opened, version = :version
+                        WHERE id = :id
+                        """)
+                .param("id", position.id())
+                .param("codeName", position.codeName())
+                .param("title", position.title())
+                .param("location", position.location())
+                .param("key", CleanText.key(position.location()))
+                .param("status", position.status().name())
+                .param("opened", position.dateOpened())
+                .param("version", position.version())
+                .update();
+    }
+
+    void removeSkills(UUID position) {
+        database.sql("DELETE FROM position_skills WHERE position_id = :position")
+                .param("position", position)
+                .update();
+    }
+
     long count(PositionFilter filter) {
         return matching("SELECT count(*) FROM positions" + MATCHING, filter)
                 .query(Long.class)
