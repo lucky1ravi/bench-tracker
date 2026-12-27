@@ -15,6 +15,11 @@ function show(page: React.ReactNode) {
   );
 }
 
+// The test environment has no modal dialogs of its own.
+HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.open = true;
+};
+
 it("says when the user list cannot be loaded", async () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
   show(<TeamPage myEmail="admin@example.com" />);
@@ -33,6 +38,7 @@ it("keeps the list and says so when loading it again fails", async () => {
   );
   show(<TeamPage myEmail="admin@example.com" />);
   await userEvent.click(await screen.findByRole("button", { name: "Deactivate Lena Fischer" }));
+  await userEvent.click(screen.getByRole("button", { name: "Deactivate" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Could not load the user list.");
   expect(screen.getByText("lena@example.com")).toBeTruthy();
 });

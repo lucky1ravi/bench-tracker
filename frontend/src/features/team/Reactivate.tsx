@@ -29,7 +29,9 @@ export function Reactivate({ member }: { member: Member }) {
       )}
       <Problem error={reactivate.error} />
       {reactivate.isSuccess && member.active && (
-        <p role="status">{member.name} is active again and can sign in as before.</p>
+        <p role="status" className="[overflow-wrap:anywhere]">
+          {member.name} is active again and can sign in as before.
+        </p>
       )}
     </section>
   );

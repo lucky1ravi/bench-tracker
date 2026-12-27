@@ -65,7 +65,7 @@ export function LogFilters({ onApply }: { onApply: (filters: Filters) => void })
     <form
       onSubmit={apply}
       noValidate
-      className="grid items-end gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-5"
+      className="grid grid-cols-1 items-end gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-5"
     >
       <Field label="From date" name="from" type="date" max={LAST_DAY} />
       <Field label="To date" name="to" type="date" max={LAST_DAY} />
