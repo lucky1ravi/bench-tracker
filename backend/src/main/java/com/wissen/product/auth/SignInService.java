@@ -26,9 +26,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Signing in: password, then a new password if it was set by someone else, then the
- * code from an authenticator app, or a recovery code when the phone is lost. Too many
- * wrong tries lock the account for a while.
+ * Signing in: password, then the code from an authenticator app, or a recovery code when
+ * the phone is lost. A password set by someone else is replaced after that code, or before
+ * the authenticator is set up. Too many wrong tries lock the account for a while.
  */
 @Slf4j
 @Service
@@ -102,7 +102,12 @@ public class SignInService {
         }
         String hash = passwordWork.encode(newPassword);
         return scope.call(seen.companyId(), () -> {
-            unchanged(seen, accounts.lockById(seen.id()).orElseThrow());
+            Account now = accounts.lockById(seen.id()).orElseThrow();
+            // Wrong tries elsewhere may have locked the account since the code was accepted.
+            if (now.isLocked(clock.instant())) {
+                throw refused("a locked account " + seen.id());
+            }
+            unchanged(seen, now);
             accounts.setPassword(seen.id(), hash);
             Account account = accounts.byId(seen.id()).orElseThrow();
             history.add(account.companyId(), account.asWho(), account.asSubject(), "Password",
@@ -139,7 +144,6 @@ public class SignInService {
                     "Not set up", "Set up");
             return null;
         });
-        signedIn(seen);
         return codes;
     }
 
@@ -159,7 +163,6 @@ public class SignInService {
             accounts.acceptSecondFactor(account.id(), step.getAsLong());
             return null;
         });
-        signedIn(seen);
     }
 
     /** Uses up one recovery code in place of the authenticator's, which stays as it is. */
@@ -174,11 +177,10 @@ public class SignInService {
             return null;
         });
         log.info("Recovery code used: account {}", seen.id());
-        signedIn(seen);
     }
 
     // Sign-ins are not changes: they go to the program log, not to the change log.
-    private static void signedIn(Account account) {
+    void signedIn(Account account) {
         log.info("Signed in: account {}", account.id());
     }
 

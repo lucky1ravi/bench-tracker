@@ -56,7 +56,9 @@ public class CompanySignIn implements AuthenticationSuccessHandler {
             sessions.open(account, request, response);
             log.info("Signed in with the company login: account {}", account.id());
         } else {
-            SignInController.keep(request.getSession(), account, SignInController.codeStep(account));
+            // The company's login stands in for the password, so no new one is asked.
+            SignInController.keep(request.getSession(), account, SignInController.codeStep(account),
+                    false);
         }
         response.sendRedirect(request.getContextPath() + "/");
     }

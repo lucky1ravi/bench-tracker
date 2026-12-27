@@ -10,9 +10,13 @@ export interface SignInOptions {
   next: NextStep | null;
 }
 
-/** Recovery codes come only when a phone was just set up. */
+/**
+ * Recovery codes come only when a phone was just set up. A next step means that the person
+ * isn't signed in yet.
+ */
 export interface SignedIn {
   recoveryCodes: string[];
+  next?: NextStep | null;
 }
 
 export interface Me {

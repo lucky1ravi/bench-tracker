@@ -55,6 +55,29 @@ describe("signing in", () => {
     await vi.waitFor(() => expect(done).toHaveBeenCalled());
   });
 
+  it("asks for the new password after a recovery code, then is signed in", async () => {
+    const done = vi.fn();
+    server(
+      [200, { next: "CODE" }],
+      [200, { recoveryCodes: [], next: "NEW_PASSWORD" }],
+      [200, { next: null }],
+    );
+    const user = await signIn(done);
+    await user.click(await screen.findByRole("button", { name: "I don't have my phone" }));
+    await user.type(screen.getByLabelText("Recovery code"), "AAAA-BBBB-CCCC-DDDD");
+    await user.click(screen.getByRole("button", { name: "Use this code" }));
+    await user.type(await screen.findByLabelText("New password"), "another long password");
+    expect(done).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save password" }));
+    await vi.waitFor(() => expect(done).toHaveBeenCalled());
+  });
+
+  it("shows the new-password step again after a reload", async () => {
+    serverOffering({ ...PASSWORD_ONLY, next: "NEW_PASSWORD" });
+    show();
+    expect(await screen.findByLabelText("New password")).toBeDefined();
+  });
+
   it("shows new recovery codes once, before going on", async () => {
     const done = vi.fn();
     server([200, { next: "CODE" }], [200, { recoveryCodes: ["AAAA-BBBB-CCCC-DDDD"] }]);

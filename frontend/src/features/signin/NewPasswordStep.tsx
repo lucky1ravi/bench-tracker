@@ -6,10 +6,11 @@ import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
 import { Problem } from "../../components/Problem";
 
-export function NewPasswordStep({ onNext }: { onNext: (next: NextStep) => void }) {
+/** `next` is null when saving the password has signed the person in. */
+export function NewPasswordStep({ onNext }: { onNext: (next: NextStep | null) => void }) {
   const change = useMutation({
     mutationFn: (password: string) =>
-      post<{ next: NextStep }>("/api/sign-in/new-password", { password }),
+      post<{ next: NextStep | null }>("/api/sign-in/new-password", { password }),
     onSuccess: (answer) => onNext(answer.next),
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
