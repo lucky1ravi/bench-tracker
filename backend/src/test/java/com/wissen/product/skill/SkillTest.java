@@ -64,6 +64,21 @@ class SkillTest extends BenchApi {
     }
 
     @Test
+    void a_rename_is_cleaned_kept_to_the_company_and_logged_only_when_it_changes() throws Exception {
+        Bench b = bench("Rename rules");
+        String java = skill(b.recruiter(), "Java");
+
+        assertThat(rename(b.admin(), java, "Java", "Ja\u200Bva").status()).isEqualTo(400);
+        assertThat(rename(b.admin(), java, "Java", "  ").status()).isEqualTo(400);
+        assertThat(rename(bench("Elsewhere").admin(), java, "Java", "Rust").status())
+                .isEqualTo(404);
+        assertThat(rename(b.admin(), java, "Java", " Java ").status()).isEqualTo(200);
+
+        assertThat(skillNames(b.admin())).containsExactly("Java");
+        assertThat(logOf(b.admin(), "Skill")).hasSize(1);
+    }
+
+    @Test
     void a_member_and_unnamed_calls_are_refused() throws Exception {
         Bench b = bench("Refused");
         SignedInUser member = user(b.admin().companyId(), Role.MEMBER);

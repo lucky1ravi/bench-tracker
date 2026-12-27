@@ -103,7 +103,16 @@ export function App() {
               <Route path="history" element={<NotAllowed />} />
             </>
           )}
-          <Route path="skills" element={me.data.role === "MEMBER" ? <NotAllowed /> : <SkillsPage />} />
+          <Route
+            path="skills"
+            element={
+              me.data.role === "MEMBER" ? (
+                <NotAllowed />
+              ) : (
+                <SkillsPage canRename={me.data.role === "ADMIN"} />
+              )
+            }
+          />
           <Route path="positions" element={<PositionsArea />}>
             <Route
               index
