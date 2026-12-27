@@ -26,7 +26,9 @@ export function SignInPage({ ended, onDone }: { ended?: boolean; onDone: () => v
   const companyRefused = window.location.hash === "#signin-failed";
   const [codes, setCodes] = useState<string[]>([]);
   const signedIn = (answer: SignedIn) => {
-    if (answer.recoveryCodes.length > 0) {
+    if (answer.next) {
+      setStep(answer.next);
+    } else if (answer.recoveryCodes.length > 0) {
       setCodes(answer.recoveryCodes);
     } else {
       onDone();
@@ -71,7 +73,9 @@ export function SignInPage({ ended, onDone }: { ended?: boolean; onDone: () => v
               </button>
             </>
           )}
-          {step === "NEW_PASSWORD" && <NewPasswordStep onNext={setStep} />}
+          {step === "NEW_PASSWORD" && (
+            <NewPasswordStep onNext={(next) => (next ? setStep(next) : onDone())} />
+          )}
           {step === "SET_UP_CODE" && <CodeSetup />}
           {(step === "SET_UP_CODE" || step === "CODE") && <CodeStep onDone={signedIn} />}
           {step === "CODE" && (

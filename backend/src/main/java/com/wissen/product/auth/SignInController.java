@@ -32,7 +32,7 @@ public class SignInController {
      * here until it has given a right code.
      */
     record Pending(UUID companyId, UUID id, SignInService.Next next, Instant until, String newSecret,
-            Proof proof) implements Serializable {
+            Proof proof, boolean newPasswordDue) implements Serializable {
 
         @Override
         public String toString() {
@@ -72,6 +72,10 @@ public class SignInController {
     record Recovery(@NotBlank @Size(max = 100) String code) {
     }
 
+    /** A half-finished sign-in as it was checked, with its account. */
+    private record Waiting(Pending pending, Account account) {
+    }
+
     record Step(SignInService.Next next) {
     }
 
@@ -79,8 +83,11 @@ public class SignInController {
     record Options(boolean passwordReset, boolean companySignIn, SignInService.Next next) {
     }
 
-    /** New recovery codes are shown once, right after a phone was set up. */
-    record SignedIn(List<String> recoveryCodes) {
+    /**
+     * New recovery codes are shown once, right after a phone was set up. A next step means
+     * that the person isn't signed in yet.
+     */
+    record SignedIn(List<String> recoveryCodes, SignInService.Next next) {
     }
 
     private static final String PENDING = "pending-sign-in";
@@ -108,38 +115,46 @@ public class SignInController {
         if (old != null) {
             old.invalidate();
         }
-        SignInService.Next next = account.mustChangePassword()
+        // Who has an authenticator gives its code first, and only then a new password.
+        SignInService.Next next = account.mustChangePassword() && !account.secondFactorConfirmed()
                 ? SignInService.Next.NEW_PASSWORD
                 : codeStep(account);
-        keep(request.getSession(true), account, next);
+        keep(request.getSession(true), account, next, account.mustChangePassword());
         return new Step(next);
     }
 
     @PostMapping("/new-password")
-    Step newPassword(@Valid @RequestBody NewPassword body, HttpSession session) {
-        Account account = waiting(session, SignInService.Next.NEW_PASSWORD);
+    Step newPassword(@Valid @RequestBody NewPassword body, HttpServletRequest request,
+            HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        Account account = waiting(session, SignInService.Next.NEW_PASSWORD).account();
         Account changed = signIn.changePassword(account, body.password());
-        SignInService.Next next = codeStep(changed);
-        keep(session, changed, next);
-        return new Step(next);
+        // With an authenticator, this step is reached only after its code or a recovery code.
+        if (changed.secondFactorConfirmed()) {
+            open(changed, request, response);
+            return new Step(null);
+        }
+        keep(session, changed, SignInService.Next.SET_UP_CODE, false);
+        return new Step(SignInService.Next.SET_UP_CODE);
     }
 
     @GetMapping("/code-setup")
     SignInService.Setup codeSetup(HttpSession session) {
-        Account account = waiting(session, SignInService.Next.SET_UP_CODE);
+        Account account = waiting(session, SignInService.Next.SET_UP_CODE).account();
         SignInService.Setup setup = signIn.newSecondFactor(account);
         Pending pending = (Pending) session.getAttribute(PENDING);
         session.setAttribute(PENDING, new Pending(pending.companyId(), pending.id(), pending.next(),
-                pending.until(), setup.secret(), pending.proof()));
+                pending.until(), setup.secret(), pending.proof(), pending.newPasswordDue()));
         return setup;
     }
 
     @PostMapping("/code")
     SignedIn code(@Valid @RequestBody Code body, HttpServletRequest request,
             HttpServletResponse response) {
-        HttpSession session = request.getSession(false);
-        Account account = waiting(session, SignInService.Next.SET_UP_CODE, SignInService.Next.CODE);
-        Pending pending = (Pending) session.getAttribute(PENDING);
+        Waiting waiting = waiting(request.getSession(false),
+                SignInService.Next.SET_UP_CODE, SignInService.Next.CODE);
+        Pending pending = waiting.pending();
+        Account account = waiting.account();
         List<String> recoveryCodes = List.of();
         if (pending.next() == SignInService.Next.CODE) {
             signIn.checkCode(account, body.code());
@@ -148,34 +163,50 @@ public class SignInController {
         } else {
             throw SignInService.startAgain();
         }
-        session.removeAttribute(PENDING);
-        sessions.open(account, request, response);
-        return new SignedIn(recoveryCodes);
+        SignInService.Next next = passwordStepOrOpen(account, pending, request, response);
+        return new SignedIn(recoveryCodes, next);
     }
 
     @PostMapping("/recovery")
     SignedIn recovery(@Valid @RequestBody Recovery body, HttpServletRequest request,
             HttpServletResponse response) {
-        HttpSession session = request.getSession(false);
-        Account account = waiting(session, SignInService.Next.CODE);
+        Waiting waiting = waiting(request.getSession(false), SignInService.Next.CODE);
+        Account account = waiting.account();
         signIn.useRecoveryCode(account, body.code());
-        session.removeAttribute(PENDING);
+        // Not read from the session again: a parallel request may have changed it by now.
+        return new SignedIn(List.of(), passwordStepOrOpen(account, waiting.pending(), request, response));
+    }
+
+    /** After the second factor: the step that is still due, or null once signed in. */
+    private SignInService.Next passwordStepOrOpen(Account account, Pending pending,
+            HttpServletRequest request, HttpServletResponse response) {
+        if (pending.newPasswordDue()) {
+            keep(request.getSession(false), account, SignInService.Next.NEW_PASSWORD, false);
+            return SignInService.Next.NEW_PASSWORD;
+        }
+        open(account, request, response);
+        return null;
+    }
+
+    private void open(Account account, HttpServletRequest request, HttpServletResponse response) {
+        request.getSession(false).removeAttribute(PENDING);
         sessions.open(account, request, response);
-        return new SignedIn(List.of());
+        signIn.signedIn(account);
     }
 
     static SignInService.Next codeStep(Account account) {
         return account.secondFactorConfirmed() ? SignInService.Next.CODE : SignInService.Next.SET_UP_CODE;
     }
 
-    static void keep(HttpSession session, Account account, SignInService.Next next) {
+    static void keep(HttpSession session, Account account, SignInService.Next next,
+            boolean newPasswordDue) {
         Instant until = Instant.now().plusSeconds(MINUTES_TO_FINISH * 60);
         Proof proof = new Proof(account.passwordHash(), account.signInResets(), account.secondFactorSecret());
         session.setAttribute(PENDING,
-                new Pending(account.companyId(), account.id(), next, until, null, proof));
+                new Pending(account.companyId(), account.id(), next, until, null, proof, newPasswordDue));
     }
 
-    private Account waiting(HttpSession session, SignInService.Next... allowed) {
+    private Waiting waiting(HttpSession session, SignInService.Next... allowed) {
         Object stored = session == null ? null : session.getAttribute(PENDING);
         if (stored instanceof Pending pending
                 && pending.until().isAfter(Instant.now())
@@ -188,7 +219,7 @@ public class SignInController {
                     || !Objects.equals(account.secondFactorSecret(), proof.secondFactorSecret())) {
                 throw SignInService.startAgain();
             }
-            return account;
+            return new Waiting(pending, account);
         }
         throw SignInService.startAgain();
     }
