@@ -52,3 +52,8 @@ export interface LogPage {
   total: number;
   pages: number;
 }
+
+export interface Skill {
+  id: string;
+  name: string;
+}

@@ -4,6 +4,10 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** A fixed word of the server for this problem, when it has one. */
+    readonly code?: string,
+    /** Every problem with what was sent, when the server lists them. */
+    readonly errors: string[] = [],
   ) {
     super(message);
   }
@@ -46,8 +50,13 @@ async function call(path: string, init: RequestInit): Promise<unknown> {
   const text = await response.text();
   const body: unknown = text ? JSON.parse(text) : null;
   if (!response.ok) {
-    const detail = (body as { detail?: string } | null)?.detail;
-    throw new ApiError(response.status, detail ?? "That didn't work. Try again.");
+    const problem = body as { detail?: string; code?: string; errors?: string[] } | null;
+    throw new ApiError(
+      response.status,
+      problem?.detail ?? "That didn't work. Try again.",
+      problem?.code,
+      problem?.errors,
+    );
   }
   return body;
 }
