@@ -70,7 +70,8 @@ class SkillTest extends BenchApi {
         assertThat(send(get("/api/skills").with(as(member))).status()).isEqualTo(403);
         assertThat(postSkill(member, "Java").status()).isEqualTo(403);
         assertThat(send(get("/api/skills/other").with(as(b.admin()))).status()).isEqualTo(403);
-        assertThat(send(get("/api/positions").with(as(b.admin()))).status()).isEqualTo(403);
+        assertThat(send(get("/api/positions/other/more").with(as(b.admin()))).status())
+                .isEqualTo(403);
         assertThat(remove(b.admin(), "/api/skills/" + skill(b.admin(), "Java")).status())
                 .isEqualTo(403);
     }

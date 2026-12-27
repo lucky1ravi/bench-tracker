@@ -12,6 +12,9 @@ export function HomePage({ me }: { me: Me }) {
         <p className="text-soft">There is nothing more to do here yet.</p>
       ) : (
         <div className="flex flex-wrap gap-3 pt-2">
+          <Link to="/positions" className={tile}>
+            Positions
+          </Link>
           <Link to="/skills" className={tile}>
             Skills
           </Link>

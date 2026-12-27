@@ -1,0 +1,81 @@
+package com.wissen.product.position;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import com.jayway.jsonpath.JsonPath;
+import com.wissen.product.account.Role;
+import com.wissen.product.acceptance.BenchApi;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class PositionListTest extends BenchApi {
+
+    @Test
+    void newest_date_first_then_added_last_inside_the_own_company() throws Exception {
+        Bench b = bench("Order");
+        Bench other = bench("Order other");
+        String java = skill(b.recruiter(), "Java");
+        added(b.recruiter(), position("First", "Dev", "Pune", "OPEN", "2025-05-01", java));
+        added(b.recruiter(), position("Old", "Dev", "Pune", "OPEN", "2024-01-01", java));
+        added(b.recruiter(), position("Last", "Dev", "Pune", "OPEN", "2025-05-01", java));
+
+        assertThat(codes(b.manager())).containsExactly("Last", "First", "Old");
+        assertThat(total(other.recruiter())).isZero();
+    }
+
+    @Test
+    void a_page_below_one_and_a_member_are_refused() throws Exception {
+        Bench b = bench("No page");
+        for (String page : List.of("0", "-1")) {
+            assertThat(send(get("/api/positions").param("page", page).with(as(b.admin())))
+                    .status()).isEqualTo(400);
+        }
+        assertThat(send(get("/api/positions")
+                .with(as(user(b.admin().companyId(), Role.MEMBER)))).status()).isEqualTo(403);
+    }
+
+    @Test
+    void with_2000_positions_a_page_holds_50_and_comes_in_under_half_a_second() throws Exception {
+        Bench b = bench("Many");
+        many(b);
+
+        List<Long> millis = new ArrayList<>();
+        Answer answer = null;
+        for (int i = 0; i < 100; i++) {
+            long start = System.nanoTime();
+            answer = list(b.recruiter(), "page", "40");
+            millis.add((System.nanoTime() - start) / 1_000_000);
+        }
+        Collections.sort(millis);
+
+        assertThat(millis.get(94)).isLessThan(500);
+        assertThat(JsonPath.<Integer>read(answer.body(), "$.total")).isEqualTo(2000);
+        assertThat(JsonPath.<Integer>read(answer.body(), "$.pages")).isEqualTo(40);
+        assertThat(JsonPath.<List<?>>read(answer.body(), "$.entries[*]")).hasSize(50);
+        assertThat(JsonPath.<List<?>>read(answer.body(), "$.entries[0].skills")).hasSize(10);
+    }
+
+    private void many(Bench b) throws Exception {
+        String company = b.admin().companyId().toString();
+        asOwner("""
+                INSERT INTO skills (id, company_id, name, name_key)
+                SELECT gen_random_uuid(), '%s', 'Skill ' || n, 'skill ' || n
+                FROM generate_series(1, 10) n
+                """.formatted(company));
+        asOwner("""
+                INSERT INTO positions (id, company_id, code_name, title, location, location_key,
+                                       status, opened_on)
+                SELECT gen_random_uuid(), '%s', 'Code ' || n, 'Developer', 'Pune', 'pune', 'OPEN',
+                       date '2019-01-01' + n
+                FROM generate_series(1, 2000) n
+                """.formatted(company));
+        asOwner("""
+                INSERT INTO position_skills (company_id, position_id, skill_id)
+                SELECT p.company_id, p.id, s.id FROM positions p JOIN skills s USING (company_id)
+                WHERE p.company_id = '%s'
+                """.formatted(company));
+    }
+}

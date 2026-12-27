@@ -71,3 +71,9 @@ export interface Position {
   dateOpened: string;
   version: number;
 }
+
+export interface PositionPage {
+  entries: Position[];
+  total: number;
+  pages: number;
+}

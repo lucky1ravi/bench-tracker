@@ -121,9 +121,13 @@ export function AddPositionPage() {
           <Button type="submit" disabled={save.isPending || addingSkill}>
             Save
           </Button>
-          <Link to="/positions" className="underline">
+          <button
+            type="button"
+            className="rounded border border-brand bg-white px-4 py-2 font-medium text-brand"
+            onClick={() => void navigate("/positions")}
+          >
             Cancel
-          </Link>
+          </button>
         </div>
       </form>
     </div>
