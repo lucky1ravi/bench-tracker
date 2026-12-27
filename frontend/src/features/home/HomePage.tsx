@@ -8,17 +8,24 @@ export function HomePage({ me }: { me: Me }) {
     <div className="space-y-3">
       <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">Welcome, {me.name}</h1>
       <p className="font-semibold">Your role: {ROLE_NAMES[me.role]}</p>
-      {me.role === "ADMIN" ? (
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link to="/team" className={tile}>
-            User management
-          </Link>
-          <Link to="/history" className={tile}>
-            Change log
-          </Link>
-        </div>
-      ) : (
+      {me.role === "MEMBER" ? (
         <p className="text-soft">There is nothing more to do here yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link to="/skills" className={tile}>
+            Skills
+          </Link>
+          {me.role === "ADMIN" && (
+            <>
+              <Link to="/team" className={tile}>
+                User management
+              </Link>
+              <Link to="/history" className={tile}>
+                Change log
+              </Link>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

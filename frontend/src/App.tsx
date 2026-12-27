@@ -10,6 +10,7 @@ import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
+import { SkillsPage } from "./features/skills/SkillsPage";
 import { AddUserPage } from "./features/team/AddUserPage";
 import { EditUserPage } from "./features/team/EditUserPage";
 import { TeamPage } from "./features/team/TeamPage";
@@ -96,6 +97,7 @@ export function App() {
               <Route path="history" element={<NotAllowed />} />
             </>
           )}
+          <Route path="skills" element={me.data.role === "MEMBER" ? <NotAllowed /> : <SkillsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

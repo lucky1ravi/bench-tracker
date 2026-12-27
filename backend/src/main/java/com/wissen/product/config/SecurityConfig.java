@@ -5,6 +5,7 @@ import com.wissen.product.auth.CompanySignIn;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -43,6 +44,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/sign-in/**").permitAll()
                         .requestMatchers("/api/team/**", "/api/history/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/skills")
+                                .hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/skills")
+                                .hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER")
+                        // Each call of positions and skills is named above, with its roles.
+                        .requestMatchers("/api/positions/**", "/api/skills/**").denyAll()
                         // Only this product's own sign-in gives these roles.
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER", "MEMBER")
                         .requestMatchers("/actuator/health/**").permitAll()
