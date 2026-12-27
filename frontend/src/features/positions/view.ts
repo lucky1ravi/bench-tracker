@@ -17,11 +17,18 @@ export type ViewState = [View, Dispatch<SetStateAction<View>>];
 /** The view that PositionsArea keeps. */
 export const useView = () => useOutletContext<ViewState>();
 
-/** What the server is asked for this view. */
-export function query({ status, skill, location, page }: View): string {
-  const asked = new URLSearchParams({ page: String(page) });
+/** The filters of this view, as the server is asked for them. */
+export function filterQuery({ status, skill, location }: View): string {
+  const asked = new URLSearchParams();
   if (status) asked.set("status", status);
   if (skill) asked.set("skill", skill);
   if (location) asked.set("location", location);
+  return asked.toString();
+}
+
+/** What the server is asked for this page of the list. */
+export function query(view: View): string {
+  const asked = new URLSearchParams(filterQuery(view));
+  asked.set("page", String(view.page));
   return asked.toString();
 }

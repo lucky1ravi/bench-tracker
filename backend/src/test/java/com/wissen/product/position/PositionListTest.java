@@ -9,6 +9,7 @@ import com.wissen.product.acceptance.BenchApi;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class PositionListTest extends BenchApi {
@@ -97,6 +98,21 @@ class PositionListTest extends BenchApi {
         assertThat(JsonPath.<Integer>read(answer.body(), "$.pages")).isEqualTo(40);
         assertThat(JsonPath.<List<?>>read(answer.body(), "$.entries[*]")).hasSize(50);
         assertThat(JsonPath.<List<?>>read(answer.body(), "$.entries[0].skills")).hasSize(10);
+    }
+
+    @Test
+    void a_download_of_2000_positions_holds_them_all_and_comes_in_under_three_seconds()
+            throws Exception {
+        Bench b = bench("Many to download");
+        many(b);
+
+        long start = System.nanoTime();
+        List<List<String>> rows = csv(b.manager(), "/api/positions/csv", Map.of());
+        long millis = (System.nanoTime() - start) / 1_000_000;
+
+        assertThat(millis).isLessThan(3000);
+        assertThat(rows).hasSize(2001);
+        assertThat(rows.get(1).get(2).split("; ")).hasSize(10);
     }
 
     private void many(Bench b) throws Exception {

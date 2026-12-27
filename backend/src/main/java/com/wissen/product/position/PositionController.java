@@ -1,11 +1,15 @@
 package com.wissen.product.position;
 
 import com.wissen.product.auth.SignedInUser;
+import com.wissen.product.skill.SkillRepository.Skill;
+import com.wissen.product.web.CsvDownload;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +39,27 @@ public class PositionController {
             @RequestParam(defaultValue = "") String skill,
             @RequestParam(defaultValue = "") String location) {
         return positions.page(user.companyId(), PositionFilter.of(status, skill, location), page);
+    }
+
+    @GetMapping("/csv")
+    ResponseEntity<byte[]> csv(@AuthenticationPrincipal SignedInUser user,
+            @RequestParam(defaultValue = "") String status,
+            @RequestParam(defaultValue = "") String skill,
+            @RequestParam(defaultValue = "") String location) {
+        List<List<String>> rows = positions
+                .all(user.companyId(), PositionFilter.of(status, skill, location))
+                .stream()
+                .map(PositionController::row)
+                .toList();
+        return CsvDownload.of("positions.csv", List.of("Code name", "Title", "Skills", "Location",
+                "Status", "Date opened"), rows);
+    }
+
+    private static List<String> row(Position position) {
+        return List.of(position.codeName(), position.title(),
+                position.skills().stream().map(Skill::name).collect(Collectors.joining("; ")),
+                position.location(), position.status().getLabel(),
+                position.dateOpened().toString());
     }
 
     @GetMapping("/locations")

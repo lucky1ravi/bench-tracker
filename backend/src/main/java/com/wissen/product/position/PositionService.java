@@ -56,6 +56,11 @@ public class PositionService {
         });
     }
 
+    /** Every match, in the order of the list. */
+    List<Position> all(UUID company, PositionFilter filter) {
+        return scope.call(company, () -> positions.newest(filter, Integer.MAX_VALUE, 0));
+    }
+
     List<String> locations(UUID company) {
         return scope.call(company, positions::locations);
     }
