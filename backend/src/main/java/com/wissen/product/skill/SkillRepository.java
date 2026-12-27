@@ -24,6 +24,20 @@ public class SkillRepository {
                 .list();
     }
 
+    /** Those of these skills that the company has, by name, in one query. */
+    public List<Skill> withIds(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return database.sql("""
+                        SELECT id, name FROM skills WHERE id IN (:ids)
+                        ORDER BY name_key COLLATE "C"
+                        """)
+                .param("ids", ids)
+                .query((row, index) -> new Skill(row.getObject(1, UUID.class), row.getString(2)))
+                .list();
+    }
+
     /** The name of the skill with this key, as it is written. */
     Optional<String> nameWithKey(String key) {
         return database.sql("SELECT name FROM skills WHERE name_key = :key")

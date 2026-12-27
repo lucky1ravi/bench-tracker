@@ -89,6 +89,7 @@ export function LogFilters({ onApply }: { onApply: (filters: Filters) => void })
         </label>
         <select id="kind" name="kind">
           <option value="">Any kind</option>
+          <option>Position</option>
           <option>Skill</option>
           <option>User</option>
         </select>
