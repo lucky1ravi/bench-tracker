@@ -1,15 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ApiError, post } from "../../api/client";
+import { post } from "../../api/client";
 import type { Skill } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
-
-/** A refusal says what to change. Anything else means that nobody knows it was saved. */
-function problem(error: Error): string {
-  if (!(error instanceof ApiError)) return "Save failed. Try again.";
-  return error.status === 400 || error.status === 409 ? error.message : `Save failed. ${error.message}`;
-}
+import { problem } from "./problem";
 
 export function AddSkill() {
   const queries = useQueryClient();
