@@ -1,26 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, get, post } from "../../api/client";
+import { ApiError, get, post, put } from "../../api/client";
 import type { Position, PositionStatus, Skill } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Field } from "../../components/Field";
 import { SkillPicker } from "./SkillPicker";
 import { day, STATUS_NAMES } from "./words";
 
-/** The server holds the rules, so the form checks and cuts nothing: it shows what was refused. */
-export function AddPositionPage() {
+interface Props {
+  /** The position being edited, as it was when the form opened. None when adding. */
+  initial?: Position;
+  /** Replaces what was typed with the values that are saved now. */
+  onLoad?: () => void;
+  /** The values in this form were loaded after somebody else had saved. */
+  reloaded?: boolean;
+}
+
+/**
+ * For adding and editing. The server holds the rules, so the form checks and cuts nothing: it
+ * shows what was refused. It reads initial once, so data loaded later can't change an open form
+ * or its version.
+ */
+export function PositionForm({ initial, onLoad, reloaded }: Props) {
   const queries = useQueryClient();
   const navigate = useNavigate();
   // One id for this form, so that saving twice adds one position.
-  const [id] = useState(() => crypto.randomUUID());
-  const [codeName, setCodeName] = useState("");
-  const [title, setTitle] = useState("");
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [location, setLocation] = useState("");
-  const [status, setStatus] = useState<PositionStatus>("OPEN");
-  // Undefined until the person changes it: until then it is today.
-  const [chosenDate, setChosenDate] = useState<string>();
+  const [id] = useState(() => initial?.id ?? crypto.randomUUID());
+  const [version] = useState(initial?.version);
+  const [codeName, setCodeName] = useState(initial?.codeName ?? "");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [skills, setSkills] = useState<Skill[]>(initial?.skills ?? []);
+  const [location, setLocation] = useState(initial?.location ?? "");
+  const [status, setStatus] = useState<PositionStatus>(initial?.status ?? "OPEN");
+  // Undefined on a new form until the person changes it: until then it is today.
+  const [chosenDate, setChosenDate] = useState(initial?.dateOpened);
   const [addingSkill, setAddingSkill] = useState(false);
   // Asked anew for each form, and not again while it is open.
   const today = useQuery({
@@ -33,16 +47,19 @@ export function AddPositionPage() {
   });
   const dateOpened = chosenDate ?? today.data?.date ?? "";
   const save = useMutation({
-    mutationFn: () =>
-      post<Position>("/api/positions", {
-        id,
+    mutationFn: () => {
+      const values = {
         codeName,
         title,
         skillIds: skills.map((skill) => skill.id),
         location,
         status,
         dateOpened,
-      }),
+      };
+      return initial
+        ? put<Position>(`/api/positions/${id}`, { ...values, version })
+        : post<Position>("/api/positions", { ...values, id });
+    },
     onSuccess: async (position) => {
       queries.setQueryData(["positions", position.id], position);
       await navigate(`/positions/${position.id}`, { state: { saved: true } });
@@ -56,8 +73,13 @@ export function AddPositionPage() {
   };
   return (
     <div className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">Add position</h1>
-      {save.error && <Refusal error={save.error} id={id} />}
+      <h1 className="text-2xl font-semibold">{initial ? "Edit position" : "Add position"}</h1>
+      {save.error && <Refusal error={save.error} id={id} onLoad={onLoad} />}
+      {reloaded && !save.error && (
+        <p role="status" className="rounded border border-brand bg-white p-3">
+          These are the new values. Make your change and save again.
+        </p>
+      )}
       <form
         noValidate
         onSubmit={submit}
@@ -124,7 +146,7 @@ export function AddPositionPage() {
           <button
             type="button"
             className="rounded border border-brand bg-white px-4 py-2 font-medium text-brand"
-            onClick={() => void navigate("/positions")}
+            onClick={() => void navigate(initial ? `/positions/${id}` : "/positions")}
           >
             Cancel
           </button>
@@ -135,14 +157,17 @@ export function AddPositionPage() {
 }
 
 /** Why nothing, or perhaps nothing, was saved. */
-function Refusal({ error, id }: { error: Error; id: string }) {
+function Refusal({ error, id, onLoad }: { error: Error; id: string; onLoad?: () => void }) {
   const refused = error instanceof ApiError ? error : undefined;
   const added = refused?.code === "POSITION_ADDED";
+  const changed = refused?.code === "POSITION_CHANGED";
   let lines: string[];
   if (refused?.status === 400) {
     lines = refused.errors.length ? refused.errors : [refused.message];
   } else if (added) {
     lines = [refused.message];
+  } else if (changed) {
+    lines = [`${refused.message} Nothing was saved.`];
   } else {
     lines = [refused ? `Save failed. ${refused.message}` : "Save failed. Try again."];
   }
@@ -158,6 +183,11 @@ function Refusal({ error, id }: { error: Error; id: string }) {
         <Link to={`/positions/${id}`} className="underline">
           Open the saved position
         </Link>
+      )}
+      {changed && (
+        <button type="button" className="underline" onClick={onLoad}>
+          Load the new values
+        </button>
       )}
     </div>
   );

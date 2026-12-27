@@ -8,7 +8,8 @@ import { NotAllowed } from "./components/NotAllowed";
 import { Problem } from "./components/Problem";
 import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
-import { AddPositionPage } from "./features/positions/AddPositionPage";
+import { EditPositionPage } from "./features/positions/EditPositionPage";
+import { PositionForm } from "./features/positions/PositionForm";
 import { PositionPage } from "./features/positions/PositionPage";
 import { PositionsArea } from "./features/positions/PositionsArea";
 import { PositionsPage } from "./features/positions/PositionsPage";
@@ -83,6 +84,7 @@ export function App() {
     setEnded(false);
     await forget();
   };
+  const editsPositions = me.data.role === "ADMIN" || me.data.role === "RECRUITER";
   return (
     <HashRouter>
       <Routes>
@@ -109,19 +111,20 @@ export function App() {
                 me.data.role === "MEMBER" ? <NotAllowed /> : <PositionsPage role={me.data.role} />
               }
             />
+            <Route path="add" element={editsPositions ? <PositionForm /> : <NotAllowed />} />
             <Route
-              path="add"
+              path=":id"
               element={
-                me.data.role === "ADMIN" || me.data.role === "RECRUITER" ? (
-                  <AddPositionPage />
-                ) : (
+                me.data.role === "MEMBER" ? (
                   <NotAllowed />
+                ) : (
+                  <PositionPage canEdit={editsPositions} />
                 )
               }
             />
             <Route
-              path=":id"
-              element={me.data.role === "MEMBER" ? <NotAllowed /> : <PositionPage />}
+              path=":id/edit"
+              element={editsPositions ? <EditPositionPage /> : <NotAllowed />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

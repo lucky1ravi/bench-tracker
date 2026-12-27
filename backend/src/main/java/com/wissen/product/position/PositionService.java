@@ -12,8 +12,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -62,21 +66,22 @@ public class PositionService {
 
     public Position byId(UUID company, UUID id) {
         return scope.call(company, () -> positions.byId(id))
-                .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "Position not found."));
+                .orElseThrow(PositionService::notFound);
+    }
+
+    private static AppException notFound() {
+        return new AppException(HttpStatus.NOT_FOUND, "Position not found.");
     }
 
     /** Sending the same position again gives the stored one and changes nothing. */
     Position add(UUID company, UUID actor, PositionRules.Sent sent) {
         List<UUID> ids = PositionRules.idsToLookUp(sent);
-        // A list too long to read is refused before the database is asked anything.
-        if (sent.skillIds() != null && sent.skillIds().size() > PositionRules.MOST_IDS_READ) {
-            PositionRules.checked(sent, List.of(), today());
-        }
+        refuseTooManyIds(sent);
         return scope.call(company, () -> {
             Position position = PositionRules.checked(sent, skills.withIds(ids), today());
             if (positions.add(company, position)) {
                 positions.addSkills(company, position.id(), position.skills());
-                log(company, actor, position);
+                log(company, actor, null, position);
                 return position;
             }
             return positions.byId(position.id())
@@ -86,17 +91,59 @@ public class PositionService {
         });
     }
 
-    private void log(UUID company, UUID actor, Position position) {
+    /** The version sent is the one the form was opened with. An older one saves nothing. */
+    Position edit(UUID company, UUID actor, UUID id, PositionRules.Sent sent) {
+        List<UUID> ids = PositionRules.idsToLookUp(sent);
+        refuseTooManyIds(sent);
+        return scope.call(company, () -> {
+            Position stored = positions.lockedById(id).orElseThrow(PositionService::notFound);
+            if (!Objects.equals(sent.version(), stored.version())) {
+                throw new AppException(HttpStatus.CONFLICT, "POSITION_CHANGED",
+                        "Someone else changed this position.");
+            }
+            // One read of the names for old and new, so that a rename made just now is no change.
+            List<UUID> oldIds = stored.skills().stream().map(Skill::id).toList();
+            List<Skill> named = skills.withIds(
+                    Stream.concat(oldIds.stream(), ids.stream()).distinct().toList());
+            Position before = stored.withSkills(having(named, oldIds));
+            Position after = PositionRules.checked(sent.withId(id), having(named, ids), today())
+                    .withVersion(stored.version() + 1);
+            if (before.sameValues(after)) {
+                return before;
+            }
+            positions.update(after);
+            positions.removeSkills(id);
+            positions.addSkills(company, id, after.skills());
+            log(company, actor, before, after);
+            return after;
+        });
+    }
+
+    // A list too long to read is refused before the database is asked anything.
+    private void refuseTooManyIds(PositionRules.Sent sent) {
+        if (sent.skillIds() != null && sent.skillIds().size() > PositionRules.MOST_IDS_READ) {
+            PositionRules.checked(sent, List.of(), today());
+        }
+    }
+
+    private static List<Skill> having(List<Skill> named, List<UUID> ids) {
+        return named.stream().filter(skill -> ids.contains(skill.id())).toList();
+    }
+
+    /** One entry for each field that differs. before is null for a new position. */
+    private void log(UUID company, UUID actor, Position before, Position after) {
         History.Who who = accounts.byId(actor).orElseThrow().asWho();
-        History.Subject subject = new History.Subject("Position", position.id(),
-                position.codeName() + ", " + position.title());
-        history.add(company, who, subject, "Code name", null, position.codeName());
-        history.add(company, who, subject, "Title", null, position.title());
-        history.add(company, who, subject, "Skills", null,
-                position.skills().stream().map(Skill::name).collect(Collectors.joining("; ")));
-        history.add(company, who, subject, "Location", null, position.location());
-        history.add(company, who, subject, "Status", null, position.status().getLabel());
-        history.add(company, who, subject, "Date opened", null,
-                position.dateOpened().format(LOGGED_DATE));
+        History.Subject subject = new History.Subject("Position", after.id(),
+                after.codeName() + ", " + after.title());
+        BiConsumer<String, Function<Position, String>> entry = (field, value) -> history.add(
+                company, who, subject, field,
+                before == null ? null : value.apply(before), value.apply(after));
+        entry.accept("Code name", Position::codeName);
+        entry.accept("Title", Position::title);
+        entry.accept("Skills", position -> position.skills().stream().map(Skill::name)
+                .collect(Collectors.joining("; ")));
+        entry.accept("Location", Position::location);
+        entry.accept("Status", position -> position.status().getLabel());
+        entry.accept("Date opened", position -> position.dateOpened().format(LOGGED_DATE));
     }
 }

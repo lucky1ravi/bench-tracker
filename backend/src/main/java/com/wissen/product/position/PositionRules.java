@@ -18,7 +18,12 @@ final class PositionRules {
 
     /** A position as it is sent: nothing in it is checked yet. */
     record Sent(UUID id, String codeName, String title, List<String> skillIds, String location,
-            String status, String dateOpened) {
+            String status, String dateOpened, Integer version) {
+
+        /** When editing, the address says which position it is. */
+        Sent withId(UUID id) {
+            return new Sent(id, codeName, title, skillIds, location, status, dateOpened, version);
+        }
     }
 
     /** More ids than this are not even looked up. */

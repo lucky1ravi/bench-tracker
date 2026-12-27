@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -55,5 +56,11 @@ public class PositionController {
     @ResponseStatus(HttpStatus.CREATED)
     Position add(@AuthenticationPrincipal SignedInUser user, @RequestBody PositionRules.Sent sent) {
         return positions.add(user.companyId(), user.id(), sent);
+    }
+
+    @PutMapping("/{id}")
+    Position edit(@AuthenticationPrincipal SignedInUser user, @PathVariable UUID id,
+            @RequestBody PositionRules.Sent sent) {
+        return positions.edit(user.companyId(), user.id(), id, sent);
     }
 }
