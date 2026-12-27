@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { get, post } from "../../api/client";
+import { get } from "../../api/client";
 import type { Member } from "../../api/types";
 import { Field } from "../../components/Field";
+import { ConfirmDeactivate } from "./ConfirmDeactivate";
 import { ROLE_NAMES } from "./roles";
 
 // The same accented letter can be stored in two ways, so both sides are brought to one.
@@ -14,13 +15,9 @@ const CELL =
   "p-3 max-sm:flex max-sm:gap-3 max-sm:py-1 max-sm:before:w-24 max-sm:before:shrink-0 max-sm:before:text-soft max-sm:before:content-[attr(data-label)]";
 
 export function MemberList({ myEmail }: { myEmail: string }) {
-  const queries = useQueryClient();
   const [search, setSearch] = useState("");
   const team = useQuery({ queryKey: ["team"], queryFn: () => get<Member[]>("/api/team") });
-  const deactivate = useMutation({
-    mutationFn: (id: string) => post(`/api/team/${id}/deactivate`),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ["team"] }),
-  });
+  const [asking, setAsking] = useState<Member | null>(null);
   if (team.isPending) {
     return <p>Loading…</p>;
   }
@@ -43,11 +40,6 @@ export function MemberList({ myEmail }: { myEmail: string }) {
   return (
     <>
       {loadError}
-      {deactivate.error && (
-        <p role="alert" className="text-danger">
-          Could not save. {deactivate.error.message}
-        </p>
-      )}
       <Field
         label="Search by name or email"
         type="search"
@@ -88,15 +80,15 @@ export function MemberList({ myEmail }: { myEmail: string }) {
                   {member.active ? "Active" : "Deactivated"}
                 </td>
                 <td className="p-3 max-sm:block max-sm:py-1">
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-3 [overflow-wrap:anywhere]">
                     <Link to={`/team/${member.id}`} className="underline">
                       Edit {member.name}
                     </Link>
                     {member.active && member.email !== myEmail && (
                       <button
                         type="button"
-                        className="underline"
-                        onClick={() => deactivate.mutate(member.id)}
+                        className="text-left underline"
+                        onClick={() => setAsking(member)}
                       >
                         Deactivate {member.name}
                       </button>
@@ -108,6 +100,7 @@ export function MemberList({ myEmail }: { myEmail: string }) {
           </tbody>
         </table>
       )}
+      {asking && <ConfirmDeactivate member={asking} onClose={() => setAsking(null)} />}
     </>
   );
 }

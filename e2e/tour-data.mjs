@@ -4,9 +4,14 @@
  * people or real data: the pictures are kept with the change.
  */
 export async function addRecords(call) {
+  // The longest name and email there can be, without a space, to check the pages at 360 px.
+  const long = (word, length) => word.repeat(length).slice(0, length);
+  const longName = long("Venkatanarasimha", 100);
+  const longEmail = `${long("venkata", 64)}@${[63, 63, 49].map((n) => long("rao", n)).join(".")}.example.com`;
   for (const [name, email, role] of [
     ["Asha Rao", "asha@example.com", "RECRUITER"],
     ["Tom Becker", "tom.becker@example.com", "DELIVERY_MANAGER"],
+    [longName, longEmail, "RECRUITER"],
   ]) {
     await call("POST", "/api/team", {
       name,

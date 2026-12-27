@@ -89,7 +89,11 @@ function DetailsForm({ member }: { member: Member }) {
         </Button>
       </form>
       <Problem error={save.error} />
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status" className="[overflow-wrap:anywhere]">
+          {message}
+        </p>
+      )}
     </section>
   );
 }
