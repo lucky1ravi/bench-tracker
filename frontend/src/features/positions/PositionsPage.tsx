@@ -34,7 +34,7 @@ export function PositionsPage({ role }: { role: Role }) {
   const [view, setView] = useView();
   const { page } = view;
   const setPage = (next: number) => setView({ ...view, page: next });
-  const filtered = view.status !== "" || view.skill !== "";
+  const filtered = view.status !== "" || view.skill !== "" || view.location !== "";
   // No repeats: a failure is said at once.
   const list = useQuery({
     queryKey: ["positions", "list", view],

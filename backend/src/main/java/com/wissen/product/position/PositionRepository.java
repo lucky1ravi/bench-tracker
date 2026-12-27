@@ -27,6 +27,7 @@ class PositionRepository {
              WHERE (CAST(:status AS text) IS NULL OR status = :status)
                AND (CAST(:skill AS uuid) IS NULL
                     OR id IN (SELECT position_id FROM position_skills WHERE skill_id = :skill))
+               AND (CAST(:location AS text) IS NULL OR location_key = :location)
             """;
 
     private final JdbcClient database;
@@ -96,10 +97,22 @@ class PositionRepository {
                 .list();
     }
 
+    /** Each location in use once, spelled as on the position that was added first. */
+    List<String> locations() {
+        return database.sql("""
+                        SELECT DISTINCT ON (location_key COLLATE "C") location
+                        FROM positions
+                        ORDER BY location_key COLLATE "C", number
+                        """)
+                .query(String.class)
+                .list();
+    }
+
     private JdbcClient.StatementSpec matching(String sql, PositionFilter filter) {
         return database.sql(sql)
                 .param("status", filter.status() == null ? null : filter.status().name())
-                .param("skill", filter.skill());
+                .param("skill", filter.skill())
+                .param("location", filter.locationKey());
     }
 
     /** The skills of each of these positions, by name. */

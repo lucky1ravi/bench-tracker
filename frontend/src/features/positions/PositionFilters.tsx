@@ -16,6 +16,14 @@ export function PositionFilters({ view, onChange }: Props) {
     queryFn: () => get<Skill[]>("/api/skills"),
     retry: false,
   });
+  const locations = useQuery({
+    queryKey: ["positions", "locations"],
+    queryFn: () => get<string[]>("/api/positions/locations"),
+    retry: false,
+  });
+  // The chosen location stays in sight while the list loads, or when its spelling has changed.
+  const places = locations.data ?? [];
+  const offered = view.location && !places.includes(view.location) ? [...places, view.location] : places;
   return (
     <div className="grid grid-cols-1 gap-3 rounded border border-line bg-white p-3 sm:grid-cols-3">
       <div className="space-y-1">
@@ -52,6 +60,31 @@ export function PositionFilters({ view, onChange }: Props) {
           ))}
         </select>
       </div>
+      <div className="space-y-1">
+        <label htmlFor="location" className="block font-medium">
+          Location
+        </label>
+        <select
+          id="location"
+          value={view.location}
+          onChange={(event) => onChange({ location: event.target.value })}
+        >
+          <option value="">All locations</option>
+          {offered.map((location) => (
+            <option key={location} value={location}>
+              {location}
+            </option>
+          ))}
+        </select>
+      </div>
+      {locations.error && (
+        <div role="alert" className="space-y-2 sm:col-span-3">
+          <p className="text-danger">Could not load the locations. {locations.error.message}</p>
+          <button type="button" className="underline" onClick={() => void locations.refetch()}>
+            Try again
+          </button>
+        </div>
+      )}
       {skills.error && (
         <div role="alert" className="space-y-2 sm:col-span-3">
           <p className="text-danger">Could not load the skills. {skills.error.message}</p>

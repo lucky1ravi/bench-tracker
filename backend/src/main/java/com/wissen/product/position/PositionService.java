@@ -52,6 +52,10 @@ public class PositionService {
         });
     }
 
+    List<String> locations(UUID company) {
+        return scope.call(company, positions::locations);
+    }
+
     public LocalDate today() {
         return LocalDate.now(clock.withZone(INDIA));
     }
