@@ -48,6 +48,21 @@ class SkillTest extends BenchApi {
     }
 
     @Test
+    void one_person_can_add_only_100_a_day_and_an_admin_can_add_more() throws Exception {
+        Bench b = bench("Daily");
+        for (int n = 1; n <= 100; n++) {
+            skill(b.recruiter(), "Skill " + n);
+        }
+
+        Answer answer = postSkill(b.recruiter(), "One more");
+
+        assertThat(answer.status()).isEqualTo(409);
+        assertThat(answer.body()).contains("SKILL_DAY_LIMIT", "Ask an admin to add this one.");
+        assertThat(postSkill(b.manager(), "Another person's").status()).isEqualTo(201);
+        assertThat(postSkill(b.admin(), "One more").status()).isEqualTo(201);
+    }
+
+    @Test
     void a_skill_that_cannot_be_logged_is_not_added() throws Exception {
         Bench b = bench("Unlogged");
         asOwner("ALTER TABLE history ADD CONSTRAINT no_log "

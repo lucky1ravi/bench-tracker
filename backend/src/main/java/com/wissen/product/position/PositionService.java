@@ -99,7 +99,8 @@ public class PositionService {
     /** The version sent is the one the form was opened with. An older one saves nothing. */
     Position edit(UUID company, UUID actor, UUID id, PositionRules.Sent sent) {
         List<UUID> ids = PositionRules.idsToLookUp(sent);
-        refuseTooManyIds(sent);
+        // With the id from the address, or the form is also said to be out of date.
+        refuseTooManyIds(sent.withId(id));
         return scope.call(company, () -> {
             Position stored = positions.lockedById(id).orElseThrow(PositionService::notFound);
             if (!Objects.equals(sent.version(), stored.version())) {
@@ -135,6 +136,13 @@ public class PositionService {
         return named.stream().filter(skill -> ids.contains(skill.id())).toList();
     }
 
+    // A name with a semicolon is quoted, so that it never reads like two skills.
+    private static String logged(String name) {
+        return name.contains(";") || name.contains("\"")
+                ? '"' + name.replace("\"", "\"\"") + '"'
+                : name;
+    }
+
     /** One entry for each field that differs. before is null for a new position. */
     private void log(UUID company, UUID actor, Position before, Position after) {
         History.Who who = accounts.byId(actor).orElseThrow().asWho();
@@ -145,7 +153,8 @@ public class PositionService {
                 before == null ? null : value.apply(before), value.apply(after));
         entry.accept("Code name", Position::codeName);
         entry.accept("Title", Position::title);
-        entry.accept("Skills", position -> position.skills().stream().map(Skill::name)
+        entry.accept("Skills", position -> position.skills().stream()
+                .map(skill -> logged(skill.name()))
                 .collect(Collectors.joining("; ")));
         entry.accept("Location", Position::location);
         entry.accept("Status", position -> position.status().getLabel());

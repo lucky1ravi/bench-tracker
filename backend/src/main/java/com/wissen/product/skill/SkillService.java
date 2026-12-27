@@ -1,6 +1,8 @@
 package com.wissen.product.skill;
 
+import com.wissen.product.account.Account;
 import com.wissen.product.account.AccountRepository;
+import com.wissen.product.account.Role;
 import com.wissen.product.data.CompanyScope;
 import com.wissen.product.history.History;
 import com.wissen.product.skill.SkillRepository.Skill;
@@ -20,6 +22,8 @@ public class SkillService {
 
     private static final int NAME_LENGTH = 50;
     private static final int MOST_SKILLS = 1000;
+    // For anyone but an admin, so that one person can't fill the company's list.
+    private static final int MOST_IN_A_DAY = 100;
 
     private final CompanyScope scope;
     private final SkillRepository skills;
@@ -41,6 +45,11 @@ public class SkillService {
             if (skills.count() >= MOST_SKILLS) {
                 throw new AppException(HttpStatus.CONFLICT, "SKILL_LIMIT",
                         "The list is full: there can be at most 1,000 skills.");
+            }
+            Account by = accounts.byId(actor).orElseThrow();
+            if (by.role() != Role.ADMIN && skills.addedInTheLastDay(actor) >= MOST_IN_A_DAY) {
+                throw new AppException(HttpStatus.CONFLICT, "SKILL_DAY_LIMIT",
+                        "You have added 100 skills in the last day. Ask an admin to add this one.");
             }
             skills.add(skill.id(), company, skill.name(), key);
             log(company, actor, skill, null);

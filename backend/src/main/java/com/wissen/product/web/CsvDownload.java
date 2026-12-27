@@ -13,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 public final class CsvDownload {
 
     private static final Pattern FORMULA = Pattern.compile("^ *[=+\\-@\\t\\r\\n]");
+    // Some spreadsheets split at semicolons, tabs or line breaks, so a new cell can start inside one.
+    private static final Pattern INSIDE = Pattern.compile("([;\\t\\r\\n] *)(?=[=+\\-@])");
 
     private CsvDownload() {
     }
@@ -37,6 +39,7 @@ public final class CsvDownload {
 
     private static String cell(String value) {
         String safe = value == null ? "" : value;
+        safe = INSIDE.matcher(safe).replaceAll("$1'");
         if (FORMULA.matcher(safe).find()) {
             safe = "'" + safe;
         }

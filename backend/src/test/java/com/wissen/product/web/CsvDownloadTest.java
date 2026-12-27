@@ -25,4 +25,18 @@ class CsvDownloadTest {
                 + "\"'\tindented\",\"'\nsecond line\"\r\n"
                 + "\"a \"\"b\"\", c\",\"\"\r\n");
     }
+
+    @Test
+    void a_formula_after_a_semicolon_or_line_break_is_harmless_too() {
+        var file = CsvDownload.of("parts.csv", List.of("Skills"), List.of(
+                List.of("Java; =2*3"), List.of("Lead;+4"), List.of("one\n@two"),
+                List.of("Java; AWS; C-sharp")));
+
+        assertThat(new String(file.getBody(), StandardCharsets.UTF_8)).isEqualTo("\uFEFF"
+                + "\"Skills\"\r\n"
+                + "\"Java; '=2*3\"\r\n"
+                + "\"Lead;'+4\"\r\n"
+                + "\"one\n'@two\"\r\n"
+                + "\"Java; AWS; C-sharp\"\r\n");
+    }
 }
