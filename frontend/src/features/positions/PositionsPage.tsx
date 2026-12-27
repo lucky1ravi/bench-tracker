@@ -5,8 +5,9 @@ import { get } from "../../api/client";
 import type { Position, PositionPage as Positions, Role } from "../../api/types";
 import { Button } from "../../components/Button";
 import { PositionFilters } from "./PositionFilters";
+import { PositionsDownload } from "./PositionsDownload";
 import { StatusBadge } from "./StatusBadge";
-import { query, useView } from "./view";
+import { filterQuery, query, useView } from "./view";
 import { day } from "./words";
 
 // On a phone each position is a card, and each value carries its column's name.
@@ -34,7 +35,8 @@ export function PositionsPage({ role }: { role: Role }) {
   const [view, setView] = useView();
   const { page } = view;
   const setPage = (next: number) => setView({ ...view, page: next });
-  const filtered = view.status !== "" || view.skill !== "" || view.location !== "";
+  const filters = filterQuery(view);
+  const filtered = filters !== "";
   // No repeats: a failure is said at once.
   const list = useQuery({
     queryKey: ["positions", "list", view],
@@ -53,11 +55,15 @@ export function PositionsPage({ role }: { role: Role }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Positions</h1>
-        {(role === "ADMIN" || role === "RECRUITER") && (
-          <Link to="/positions/add" className="rounded bg-brand px-4 py-2 font-semibold text-white">
-            Add position
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {/* A new filter takes away what was said about the last download. */}
+          <PositionsDownload key={filters} filters={filters} />
+          {(role === "ADMIN" || role === "RECRUITER") && (
+            <Link to="/positions/add" className="rounded bg-brand px-4 py-2 font-semibold text-white">
+              Add position
+            </Link>
+          )}
+        </div>
       </div>
       <PositionFilters
         view={view}
