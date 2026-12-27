@@ -8,6 +8,8 @@ import { NotAllowed } from "./components/NotAllowed";
 import { Problem } from "./components/Problem";
 import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
+import { AddPositionPage } from "./features/positions/AddPositionPage";
+import { PositionPage } from "./features/positions/PositionPage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
 import { SkillsPage } from "./features/skills/SkillsPage";
@@ -98,6 +100,20 @@ export function App() {
             </>
           )}
           <Route path="skills" element={me.data.role === "MEMBER" ? <NotAllowed /> : <SkillsPage />} />
+          <Route
+            path="positions/add"
+            element={
+              me.data.role === "ADMIN" || me.data.role === "RECRUITER" ? (
+                <AddPositionPage />
+              ) : (
+                <NotAllowed />
+              )
+            }
+          />
+          <Route
+            path="positions/:id"
+            element={me.data.role === "MEMBER" ? <NotAllowed /> : <PositionPage />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

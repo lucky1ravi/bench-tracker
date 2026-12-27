@@ -57,3 +57,17 @@ export interface Skill {
   id: string;
   name: string;
 }
+
+export type PositionStatus = "OPEN" | "ON_HOLD" | "FILLED" | "CANCELLED";
+
+/** One seat to be filled. The date is written as 2026-12-27. */
+export interface Position {
+  id: string;
+  codeName: string;
+  title: string;
+  skills: Skill[];
+  location: string;
+  status: PositionStatus;
+  dateOpened: string;
+  version: number;
+}

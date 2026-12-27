@@ -20,7 +20,40 @@ export async function addRecords(call) {
       role,
     });
   }
+  await addPositions(call, long);
+}
+
+/** The id of the position with the longest values, so that its page can be photographed. */
+const LONGEST = "00000000-0000-4000-8000-000000000001";
+
+async function addPositions(call, long) {
+  const names = ["Java", "AWS", "React", "Kotlin", "Python", "Postgres", "Selenium", "Terraform",
+    "Spring Boot", long("Kubernetes", 50)];
+  const skillIds = [];
+  for (const name of names) {
+    skillIds.push((await call("POST", "/api/skills", { name })).id);
+  }
+  for (const [id, codeName, title, skills, location, status, dateOpened] of [
+    [crypto.randomUUID(), "Falcon", "Java developer", skillIds.slice(0, 2), "Pune", "OPEN", "2026-11-01"],
+    [crypto.randomUUID(), "Monsoon", "Frontend developer", [skillIds[2]], "Hyderabad", "ON_HOLD", "2026-10-12"],
+    [LONGEST, long("Venkatanarasimha", 60), long("Subramanyeswara", 100), skillIds,
+      long("Visakhapatnam", 100), "CANCELLED", "2026-09-30"],
+  ]) {
+    await call("POST", "/api/positions", {
+      id,
+      codeName,
+      title,
+      skillIds: skills,
+      location,
+      status,
+      dateOpened,
+    });
+  }
 }
 
 /** Screens that the menu doesn't lead to, such as one record's own page: [address, name]. */
-export const moreScreens = [["#/team/add", "Add user"]];
+export const moreScreens = [
+  ["#/team/add", "Add user"],
+  ["#/positions/add", "Add position"],
+  [`#/positions/${LONGEST}`, "One position"],
+];
