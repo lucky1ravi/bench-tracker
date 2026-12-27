@@ -6,10 +6,10 @@ import com.wissen.product.web.InputException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -42,10 +42,16 @@ final class PositionRules {
             return List.of();
         }
         return ids.stream()
-                .filter(id -> id != null && ID.matcher(id).matches())
-                .map(UUID::fromString)
+                .flatMap(id -> id(id).stream())
                 .distinct()
                 .toList();
+    }
+
+    /** The id that this text is, if it is written as one. */
+    static Optional<UUID> id(String text) {
+        return text != null && ID.matcher(text).matches()
+                ? Optional.of(UUID.fromString(text))
+                : Optional.empty();
     }
 
     /**
@@ -108,10 +114,7 @@ final class PositionRules {
     }
 
     private static PositionStatus status(String sent, List<String> problems) {
-        PositionStatus status = Arrays.stream(PositionStatus.values())
-                .filter(one -> one.name().equals(sent))
-                .findFirst()
-                .orElse(null);
+        PositionStatus status = PositionStatus.named(sent).orElse(null);
         if (status == null) {
             problems.add("Choose a status.");
         }

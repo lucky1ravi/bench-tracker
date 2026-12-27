@@ -28,8 +28,10 @@ public class PositionController {
 
     @GetMapping
     PositionService.Page list(@AuthenticationPrincipal SignedInUser user,
-            @RequestParam(defaultValue = "1") int page) {
-        return positions.page(user.companyId(), page);
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "") String status,
+            @RequestParam(defaultValue = "") String skill) {
+        return positions.page(user.companyId(), PositionFilter.of(status, skill), page);
     }
 
     @GetMapping("/today")

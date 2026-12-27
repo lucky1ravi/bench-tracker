@@ -22,6 +22,13 @@ class PositionRepository {
     private static final String COLUMNS =
             "id, code_name, title, location, status, opened_on, version";
 
+    /** One text for the list and the count, so that both pick the same positions. */
+    private static final String MATCHING = """
+             WHERE (CAST(:status AS text) IS NULL OR status = :status)
+               AND (CAST(:skill AS uuid) IS NULL
+                    OR id IN (SELECT position_id FROM position_skills WHERE skill_id = :skill))
+            """;
+
     private final JdbcClient database;
 
     /** False, and nothing added, when a position with this id is already saved. */
@@ -63,16 +70,16 @@ class PositionRepository {
                 .optional();
     }
 
-    long count() {
-        return database.sql("SELECT count(*) FROM positions").query(Long.class).single();
+    long count(PositionFilter filter) {
+        return matching("SELECT count(*) FROM positions" + MATCHING, filter)
+                .query(Long.class)
+                .single();
     }
 
     /** By date opened, newest first, and on one day the one added last first. */
-    List<Position> newest(int limit, long offset) {
-        List<UUID> ids = database.sql("""
-                        SELECT id FROM positions
-                        ORDER BY opened_on DESC, number DESC LIMIT :limit OFFSET :offset
-                        """)
+    List<Position> newest(PositionFilter filter, int limit, long offset) {
+        List<UUID> ids = matching("SELECT id FROM positions" + MATCHING
+                        + "ORDER BY opened_on DESC, number DESC LIMIT :limit OFFSET :offset", filter)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query(UUID.class)
@@ -87,6 +94,12 @@ class PositionRepository {
                 .param("ids", ids)
                 .query((row, index) -> position(row, skills.get(row.getObject(1, UUID.class))))
                 .list();
+    }
+
+    private JdbcClient.StatementSpec matching(String sql, PositionFilter filter) {
+        return database.sql(sql)
+                .param("status", filter.status() == null ? null : filter.status().name())
+                .param("skill", filter.skill());
     }
 
     /** The skills of each of these positions, by name. */
