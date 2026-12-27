@@ -66,6 +66,18 @@ public class SkillRepository {
         return database.sql("SELECT count(*) FROM skills").query(Long.class).single();
     }
 
+    /** How many skills this person added in the last 24 hours, read from the change log. */
+    long addedInTheLastDay(UUID person) {
+        return database.sql("""
+                        SELECT count(*) FROM history
+                        WHERE actor_id = :person AND kind = 'Skill' AND old_value IS NULL
+                          AND happened_at > now() - interval '1 day'
+                        """)
+                .param("person", person)
+                .query(Long.class)
+                .single();
+    }
+
     /** Makes changes to one company's skills take turns, until the transaction ends. */
     void takeTurns(UUID company) {
         database.sql("SELECT pg_advisory_xact_lock(hashtextextended(:list, 0))")

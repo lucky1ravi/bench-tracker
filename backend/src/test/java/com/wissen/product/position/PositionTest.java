@@ -189,7 +189,26 @@ class PositionTest extends BenchApi {
         Answer tooMany = putPosition(other.recruiter(), position, body);
 
         assertThat(tooMany.status()).isEqualTo(400);
-        assertThat(tooMany.body()).contains("at most 10 skills (it has 101)");
+        assertThat(tooMany.body()).contains("at most 10 skills (it has 101)")
+                .doesNotContain("Open the form again");
         assertThat(skillsOf(read(other.recruiter(), position))).containsExactly("Go");
     }
+
+    @Test
+    void one_skill_named_like_two_still_shows_as_a_change_in_the_log() throws Exception {
+        Bench b = bench("Look alike");
+        String aws = skill(b.recruiter(), "AWS");
+        String java = skill(b.recruiter(), "Java");
+        String both = skill(b.recruiter(), "AWS; Java");
+        String id = added(b.recruiter(),
+                position("Falcon", "Dev", "Pune", "OPEN", "2026-01-01", aws, java));
+        Map<String, Object> body = form(b.recruiter(), id);
+        body.put("skillIds", List.of(both));
+
+        assertThat(putPosition(b.recruiter(), id, body).status()).isEqualTo(200);
+
+        assertThat(logOf(b.admin(), "Position")).extracting(Entry::text)
+                .anyMatch(line -> line.endsWith("|Skills|AWS; Java|\"AWS; Java\""));
+    }
 }
+
