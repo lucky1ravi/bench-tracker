@@ -41,13 +41,13 @@ public class PositionService {
     }
 
     /** The first page is 1. */
-    Page page(UUID company, int number) {
+    Page page(UUID company, PositionFilter filter, int number) {
         if (number < 1) {
             throw new AppException(HttpStatus.BAD_REQUEST, "There is no such page.");
         }
         return scope.call(company, () -> {
-            long total = positions.count();
-            return new Page(positions.newest(PAGE, (number - 1L) * PAGE), total,
+            long total = positions.count(filter);
+            return new Page(positions.newest(filter, PAGE, (number - 1L) * PAGE), total,
                     (total + PAGE - 1) / PAGE);
         });
     }

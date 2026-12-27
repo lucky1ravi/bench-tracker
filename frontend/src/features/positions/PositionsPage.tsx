@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { get } from "../../api/client";
 import type { Position, PositionPage as Positions, Role } from "../../api/types";
 import { Button } from "../../components/Button";
+import { PositionFilters } from "./PositionFilters";
 import { StatusBadge } from "./StatusBadge";
+import { query, useView } from "./view";
 import { day } from "./words";
 
 // On a phone each position is a card, and each value carries its column's name.
@@ -29,14 +31,24 @@ const COLUMNS: [string, string, (position: Position) => ReactNode][] = [
 ];
 
 export function PositionsPage({ role }: { role: Role }) {
-  const [page, setPage] = useState(1);
+  const [view, setView] = useView();
+  const { page } = view;
+  const setPage = (next: number) => setView({ ...view, page: next });
+  const filtered = view.status !== "" || view.skill !== "";
   // No repeats: a failure is said at once.
   const list = useQuery({
-    queryKey: ["positions", "list", page],
-    queryFn: () => get<Positions>(`/api/positions?page=${page}`),
+    queryKey: ["positions", "list", view],
+    queryFn: () => get<Positions>(`/api/positions?${query(view)}`),
     retry: false,
   });
   const found = list.data;
+  // Positions can leave a filter while someone is on its last page.
+  const lastPage = found && !list.isFetching ? Math.max(found.pages, 1) : null;
+  useEffect(() => {
+    if (lastPage !== null && page > lastPage) {
+      setView((now) => ({ ...now, page: lastPage }));
+    }
+  }, [lastPage, page, setView]);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -47,6 +59,10 @@ export function PositionsPage({ role }: { role: Role }) {
           </Link>
         )}
       </div>
+      <PositionFilters
+        view={view}
+        onChange={(changed) => setView({ ...view, ...changed, page: 1 })}
+      />
       {list.isPending && <p>Loading…</p>}
       {/* A failed reload keeps the list from before, so the message stands above it. */}
       {list.error && (
@@ -58,7 +74,9 @@ export function PositionsPage({ role }: { role: Role }) {
         </div>
       )}
       {found?.total === 0 && (
-        <p className="rounded border border-line bg-white p-3">There are no positions yet.</p>
+        <p className="rounded border border-line bg-white p-3">
+          {filtered ? "No positions match." : "There are no positions yet."}
+        </p>
       )}
       {found && found.total > 0 && (
         <>

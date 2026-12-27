@@ -38,6 +38,23 @@ class PositionListTest extends BenchApi {
     }
 
     @Test
+    void both_filters_count_together_and_an_unreadable_one_is_refused() throws Exception {
+        Bench b = bench("Filters");
+        String java = skill(b.recruiter(), "Java");
+        String aws = skill(b.recruiter(), "AWS");
+        added(b.recruiter(), position("Match", "Dev", "Pune", "OPEN", "2025-05-01", java));
+        added(b.recruiter(), position("Filled", "Dev", "Pune", "FILLED", "2025-05-01", java));
+        added(b.recruiter(), position("Other", "Dev", "Pune", "OPEN", "2025-05-01", aws));
+
+        assertThat(codes(b.manager(), "status", "OPEN", "skill", java)).containsExactly("Match");
+        assertThat(total(b.manager(), "status", "OPEN", "skill", java)).isEqualTo(1);
+        for (List<String> bad : List.of(List.of("status", "open"), List.of("skill", "1-2-3-4-5"))) {
+            assertThat(send(get("/api/positions").param(bad.get(0), bad.get(1))
+                    .with(as(b.manager()))).status()).isEqualTo(400);
+        }
+    }
+
+    @Test
     void with_2000_positions_a_page_holds_50_and_comes_in_under_half_a_second() throws Exception {
         Bench b = bench("Many");
         many(b);
@@ -50,6 +67,16 @@ class PositionListTest extends BenchApi {
             millis.add((System.nanoTime() - start) / 1_000_000);
         }
         Collections.sort(millis);
+        // The target holds for a filtered list too.
+        String skill = JsonPath.read(answer.body(), "$.entries[0].skills[0].id");
+        List<Long> filtered = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            long start = System.nanoTime();
+            list(b.recruiter(), "status", "OPEN", "skill", skill);
+            filtered.add((System.nanoTime() - start) / 1_000_000);
+        }
+        Collections.sort(filtered);
+        assertThat(filtered.get(94)).isLessThan(500);
 
         assertThat(millis.get(94)).isLessThan(500);
         assertThat(JsonPath.<Integer>read(answer.body(), "$.total")).isEqualTo(2000);

@@ -10,6 +10,7 @@ import { HistoryPage } from "./features/history/HistoryPage";
 import { HomePage } from "./features/home/HomePage";
 import { AddPositionPage } from "./features/positions/AddPositionPage";
 import { PositionPage } from "./features/positions/PositionPage";
+import { PositionsArea } from "./features/positions/PositionsArea";
 import { PositionsPage } from "./features/positions/PositionsPage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
@@ -101,26 +102,28 @@ export function App() {
             </>
           )}
           <Route path="skills" element={me.data.role === "MEMBER" ? <NotAllowed /> : <SkillsPage />} />
-          <Route
-            path="positions"
-            element={
-              me.data.role === "MEMBER" ? <NotAllowed /> : <PositionsPage role={me.data.role} />
-            }
-          />
-          <Route
-            path="positions/add"
-            element={
-              me.data.role === "ADMIN" || me.data.role === "RECRUITER" ? (
-                <AddPositionPage />
-              ) : (
-                <NotAllowed />
-              )
-            }
-          />
-          <Route
-            path="positions/:id"
-            element={me.data.role === "MEMBER" ? <NotAllowed /> : <PositionPage />}
-          />
+          <Route path="positions" element={<PositionsArea />}>
+            <Route
+              index
+              element={
+                me.data.role === "MEMBER" ? <NotAllowed /> : <PositionsPage role={me.data.role} />
+              }
+            />
+            <Route
+              path="add"
+              element={
+                me.data.role === "ADMIN" || me.data.role === "RECRUITER" ? (
+                  <AddPositionPage />
+                ) : (
+                  <NotAllowed />
+                )
+              }
+            />
+            <Route
+              path=":id"
+              element={me.data.role === "MEMBER" ? <NotAllowed /> : <PositionPage />}
+            />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
