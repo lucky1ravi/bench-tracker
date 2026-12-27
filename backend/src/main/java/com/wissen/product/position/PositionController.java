@@ -2,6 +2,7 @@ package com.wissen.product.position;
 
 import com.wissen.product.auth.SignedInUser;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,8 +31,14 @@ public class PositionController {
     PositionService.Page list(@AuthenticationPrincipal SignedInUser user,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "") String status,
-            @RequestParam(defaultValue = "") String skill) {
-        return positions.page(user.companyId(), PositionFilter.of(status, skill), page);
+            @RequestParam(defaultValue = "") String skill,
+            @RequestParam(defaultValue = "") String location) {
+        return positions.page(user.companyId(), PositionFilter.of(status, skill, location), page);
+    }
+
+    @GetMapping("/locations")
+    List<String> locations(@AuthenticationPrincipal SignedInUser user) {
+        return positions.locations(user.companyId());
     }
 
     @GetMapping("/today")

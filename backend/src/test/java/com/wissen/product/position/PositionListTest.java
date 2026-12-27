@@ -55,6 +55,20 @@ class PositionListTest extends BenchApi {
     }
 
     @Test
+    void the_location_filter_ignores_capitals_and_spaces_also_beyond_plain_letters() throws Exception {
+        Bench b = bench("Umlaut");
+        String java = skill(b.recruiter(), "Java");
+        added(b.recruiter(), position("Z", "Dev", "Z\u00fcrich", "OPEN", "2025-05-01", java));
+        added(b.recruiter(), position("P", "Dev", "Pune", "OPEN", "2025-05-01", java));
+
+        assertThat(codes(b.manager(), "location", "\u00a0Z\u00dcRICH ")).containsExactly("Z");
+        assertThat(total(b.manager(), "location", "  ")).isEqualTo(2);
+        assertThat(total(b.manager(), "location", "Pune", "status", "FILLED")).isZero();
+        assertThat(send(get("/api/positions").param("location", "Pu\u200Bne")
+                .with(as(b.manager()))).status()).isEqualTo(400);
+    }
+
+    @Test
     void with_2000_positions_a_page_holds_50_and_comes_in_under_half_a_second() throws Exception {
         Bench b = bench("Many");
         many(b);
