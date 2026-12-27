@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { get } from "../../api/client";
 import type { Skill } from "../../api/types";
 import { AddSkill } from "./AddSkill";
+import { SkillList } from "./SkillList";
 
-export function SkillsPage() {
+export function SkillsPage({ canRename }: { canRename: boolean }) {
   // No repeats: a failure is said at once.
   const skills = useQuery({
     queryKey: ["skills"],
@@ -28,19 +29,14 @@ export function SkillsPage() {
         (skills.data.length === 0 ? (
           <p className="rounded border border-line bg-white p-3">There are no skills yet</p>
         ) : (
-          <div className="rounded border border-line bg-white p-3">
-            <p className="text-sm text-soft">
-              {skills.data.length === 1 ? "1 skill" : `${skills.data.length} skills`} in one shared
-              list
-            </p>
-            <ul className="divide-y divide-line">
-              {skills.data.map((skill) => (
-                <li key={skill.id} className="py-3 [overflow-wrap:anywhere]">
-                  {skill.name}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <SkillList
+            skills={skills.data}
+            canRename={canRename}
+            reload={async () => {
+              const fresh = await skills.refetch();
+              return fresh.isSuccess ? fresh.data : undefined;
+            }}
+          />
         ))}
     </div>
   );

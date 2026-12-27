@@ -46,11 +46,27 @@ public class SkillRepository {
                 .optional();
     }
 
+    /** The name of this skill. Nobody else can change the skill until the transaction ends. */
+    Optional<String> lockedName(UUID id) {
+        return database.sql("SELECT name FROM skills WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(String.class)
+                .optional();
+    }
+
+    void rename(UUID id, String name, String key) {
+        database.sql("UPDATE skills SET name = :name, name_key = :key WHERE id = :id")
+                .param("id", id)
+                .param("name", name)
+                .param("key", key)
+                .update();
+    }
+
     long count() {
         return database.sql("SELECT count(*) FROM skills").query(Long.class).single();
     }
 
-    /** Makes additions to one company's skills take turns, until the transaction ends. */
+    /** Makes changes to one company's skills take turns, until the transaction ends. */
     void takeTurns(UUID company) {
         database.sql("SELECT pg_advisory_xact_lock(hashtextextended(:list, 0))")
                 .param("list", "skills " + company)

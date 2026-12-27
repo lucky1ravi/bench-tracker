@@ -36,19 +36,54 @@ public class SkillService {
         scope.run(company, () -> {
             skills.takeTurns(company);
             skills.nameWithKey(key).ifPresent(there -> {
-                throw new AppException(HttpStatus.CONFLICT, "SKILL_EXISTS",
-                        "This skill already exists: " + there + ".");
+                throw exists(there);
             });
             if (skills.count() >= MOST_SKILLS) {
                 throw new AppException(HttpStatus.CONFLICT, "SKILL_LIMIT",
                         "The list is full: there can be at most 1,000 skills.");
             }
             skills.add(skill.id(), company, skill.name(), key);
-            history.add(company, accounts.byId(actor).orElseThrow().asWho(),
-                    new History.Subject("Skill", skill.id(), skill.name()), "Name",
-                    null, skill.name());
+            log(company, actor, skill, null);
         });
         return skill;
+    }
+
+    /** Renames only a skill that is still called {@code oldName}, so no rename is overwritten. */
+    public Skill rename(UUID company, UUID actor, UUID id, String oldName, String typed) {
+        Skill skill = new Skill(id, checked(typed));
+        String key = CleanText.key(skill.name());
+        scope.run(company, () -> {
+            skills.takeTurns(company);
+            String before = skills.lockedName(id).orElseThrow(() -> new AppException(
+                    HttpStatus.NOT_FOUND, "SKILL_NOT_FOUND", "This skill was not found."));
+            if (!before.equals(oldName)) {
+                throw new AppException(HttpStatus.CONFLICT, "SKILL_CHANGED",
+                        "Someone else renamed this skill.");
+            }
+            if (before.equals(skill.name())) {
+                return;
+            }
+            // A change of capitals keeps the key, which is then this skill's own.
+            if (!key.equals(CleanText.key(before))) {
+                skills.nameWithKey(key).ifPresent(there -> {
+                    throw exists(there);
+                });
+            }
+            skills.rename(id, skill.name(), key);
+            log(company, actor, skill, before);
+        });
+        return skill;
+    }
+
+    private void log(UUID company, UUID actor, Skill skill, String before) {
+        history.add(company, accounts.byId(actor).orElseThrow().asWho(),
+                new History.Subject("Skill", skill.id(), skill.name()), "Name",
+                before, skill.name());
+    }
+
+    private static AppException exists(String there) {
+        return new AppException(HttpStatus.CONFLICT, "SKILL_EXISTS",
+                "This skill already exists: " + there + ".");
     }
 
     private static String checked(String typed) {
