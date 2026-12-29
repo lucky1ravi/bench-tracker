@@ -35,6 +35,9 @@ export function Layout({ me, onSignOut }: Props) {
               <NavLink to="/skills" className={link}>
                 Skills
               </NavLink>
+              <NavLink to="/todays-rooms" className={link}>
+                Today&apos;s rooms
+              </NavLink>
             </>
           )}
           {me.role === "ADMIN" && (

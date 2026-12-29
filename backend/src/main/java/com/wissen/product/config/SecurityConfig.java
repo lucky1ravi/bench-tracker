@@ -57,8 +57,10 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "RECRUITER")
                         .requestMatchers(HttpMethod.PUT, "/api/positions/{id}")
                                 .hasAnyRole("ADMIN", "RECRUITER")
-                        // Each call of positions and skills is named above, with its roles.
-                        .requestMatchers("/api/positions/**", "/api/skills/**").denyAll()
+                        .requestMatchers(HttpMethod.GET, "/api/room-bookings/today")
+                                .hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER")
+                        // Each call of positions, skills and room bookings is named above, with its roles.
+                        .requestMatchers("/api/positions/**", "/api/skills/**", "/api/room-bookings/**").denyAll()
                         // Only this product's own sign-in gives these roles.
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "RECRUITER", "DELIVERY_MANAGER", "MEMBER")
                         .requestMatchers("/actuator/health/**").permitAll()

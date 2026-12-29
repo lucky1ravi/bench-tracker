@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { launch } from "./launch";
 
 export const WAIT = { timeout: 15000 };
 
@@ -42,8 +43,7 @@ export function server(me: Person) {
 export async function start() {
   window.location.hash = "";
   document.body.innerHTML = '<div id="root"></div>';
-  vi.resetModules();
-  await import("../main");
+  await launch();
 }
 
 export const page = () => document.body.textContent ?? "";

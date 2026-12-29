@@ -53,6 +53,15 @@ export interface LogPage {
   pages: number;
 }
 
+/** A booking of Room Booking. The times are India time, written as 09:00. */
+export interface RoomBooking {
+  room: string;
+  start: string;
+  end: string;
+  title: string;
+  bookedBy: string;
+}
+
 export interface Skill {
   id: string;
   name: string;

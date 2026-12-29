@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import { WAIT } from "./app";
+import { launch } from "./launch";
 
 /*
  * What the tests of User management share. The pretend server answers GET /api/team with
@@ -99,8 +100,7 @@ export function teamServer(people: User[] = EVERYONE, role: User["role"] = "ADMI
 export async function start(address: string) {
   window.location.hash = address;
   document.body.innerHTML = '<div id="root"></div>';
-  vi.resetModules();
-  await import("../main");
+  await launch();
 }
 
 export const text = () => document.body.textContent ?? "";
