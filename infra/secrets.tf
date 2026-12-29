@@ -29,3 +29,16 @@ resource "aws_secretsmanager_secret_version" "app" {
   secret_id     = aws_secretsmanager_secret.app[each.key].id
   secret_string = each.value
 }
+
+# The key that this app sends to Room Booking. Terraform only fills in "not-set", which
+# counts as no key; a person puts the real value in by hand. It is write-only, so it never
+# reaches Terraform's state. Never raise the version: that would overwrite the real key.
+resource "aws_secretsmanager_secret" "roombooking_key" {
+  name = "${local.name}-roombooking-key"
+}
+
+resource "aws_secretsmanager_secret_version" "roombooking_key" {
+  secret_id                = aws_secretsmanager_secret.roombooking_key.id
+  secret_string_wo         = "not-set"
+  secret_string_wo_version = 1
+}
