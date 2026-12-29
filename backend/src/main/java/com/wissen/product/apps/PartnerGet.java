@@ -38,7 +38,7 @@ public class PartnerGet {
     /** Unencrypted calls stay on this computer. */
     private static final Set<String> OWN_COMPUTER = Set.of("localhost", "127.0.0.1", "host.docker.internal");
 
-    private static final Pattern USABLE_KEY = Pattern.compile("[\\x21-\\x7e]{" + AppLinks.SHORTEST_KEY + ",}");
+    static final Pattern USABLE_KEY = Pattern.compile("[\\x21-\\x7e]{" + AppLinks.SHORTEST_KEY + ",}");
 
     private final AppLinks links;
     private final HttpClient http = HttpClient.newBuilder()

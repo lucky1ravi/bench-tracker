@@ -10,7 +10,11 @@ export function TodaysRoomsPage() {
   // Asked each time the page is opened, never in between, and nothing is kept after leaving.
   const today = useQuery({
     queryKey: ["room-bookings", "today"],
-    queryFn: () => get<{ bookings: RoomBooking[] }>("/api/room-bookings/today"),
+    // The server gives Room Booking 5 seconds. This ends the wait if the server itself is silent.
+    queryFn: () =>
+      get<{ bookings: RoomBooking[] }>("/api/room-bookings/today", AbortSignal.timeout(7000)),
+    // Ask even when the browser says it is offline, so that the page shows the failure.
+    networkMode: "always",
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,

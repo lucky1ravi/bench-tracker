@@ -80,8 +80,8 @@ export async function download(path: string, filename: string): Promise<void> {
   URL.revokeObjectURL(link.href);
 }
 
-export async function get<T>(path: string): Promise<T> {
-  return (await call(path, {})) as T;
+export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return (await call(path, { signal })) as T;
 }
 
 export async function post<T>(path: string, data?: unknown): Promise<T> {

@@ -4,6 +4,7 @@ import com.wissen.product.apps.PartnerGet;
 import com.wissen.product.web.AppException;
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,8 @@ public class RoomBookingsController {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
+
+    private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
 
     record Booking(String room, String start, String end, String title, String bookedBy) {
     }
@@ -65,8 +68,20 @@ public class RoomBookingsController {
     }
 
     private static boolean complete(JsonNode booking) {
-        return List.of("room", "start", "end", "title", "bookedBy").stream()
-                .allMatch(field -> booking.path(field).isString());
+        return isText(booking, "room", 50) && isTime(booking, "start") && isTime(booking, "end")
+                && isText(booking, "title", 100) && isText(booking, "bookedBy", 100);
+    }
+
+    private static boolean isText(JsonNode booking, String field, int longest) {
+        if (!booking.path(field).isString()) {
+            return false;
+        }
+        String value = text(booking, field);
+        return !value.isEmpty() && value.codePointCount(0, value.length()) <= longest;
+    }
+
+    private static boolean isTime(JsonNode booking, String field) {
+        return booking.path(field).isString() && TIME.matcher(text(booking, field)).matches();
     }
 
     private static String text(JsonNode booking, String field) {

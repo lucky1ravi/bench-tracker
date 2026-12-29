@@ -1,6 +1,8 @@
 package com.wissen.product.apps;
 
+import java.util.HashMap;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -9,7 +11,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <p>A caller named "orders" is set by PRODUCT_APPS_CALLERS_ORDERS_KEY, and a partner
  * that this app calls by PRODUCT_APPS_PARTNERS_ORDERS_URL and ..._KEY.
+ *
+ * <p>A partner whose key is missing or unusable, as before the key is set, is left out: the
+ * app starts, and nothing is sent to that partner.
  */
+@Slf4j
 @ConfigurationProperties("product.apps")
 public record AppLinks(Map<String, Caller> callers, Map<String, Partner> partners) {
 
@@ -28,14 +34,26 @@ public record AppLinks(Map<String, Caller> callers, Map<String, Partner> partner
 
     public AppLinks {
         callers = callers == null ? Map.of() : Map.copyOf(callers);
-        partners = partners == null ? Map.of() : Map.copyOf(partners);
+        partners = partners == null ? Map.of() : withUsableKey(partners);
         callers.forEach((name, caller) -> longEnough("callers", name, caller.key()));
         partners.forEach((name, partner) -> {
-            longEnough("partners", name, partner.key());
             if (partner.url() == null || partner.url().isBlank()) {
                 throw new IllegalStateException("The partner app " + name + " has no address.");
             }
         });
+    }
+
+    private static Map<String, Partner> withUsableKey(Map<String, Partner> partners) {
+        Map<String, Partner> usable = new HashMap<>();
+        partners.forEach((name, partner) -> {
+            if (partner.key() != null && PartnerGet.USABLE_KEY.matcher(partner.key()).matches()) {
+                usable.put(name, partner);
+            } else {
+                // The key itself never goes into a message.
+                log.warn("The partner app {} isn't called: it has no usable key", name);
+            }
+        });
+        return Map.copyOf(usable);
     }
 
     private static void longEnough(String group, String name, String key) {
