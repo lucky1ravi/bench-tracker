@@ -18,6 +18,9 @@ export function HomePage({ me }: { me: Me }) {
           <Link to="/skills" className={tile}>
             Skills
           </Link>
+          <Link to="/todays-rooms" className={tile}>
+            Today&apos;s rooms
+          </Link>
           {me.role === "ADMIN" && (
             <>
               <Link to="/team" className={tile}>

@@ -14,6 +14,7 @@ import { PositionForm } from "./features/positions/PositionForm";
 import { PositionPage } from "./features/positions/PositionPage";
 import { PositionsArea } from "./features/positions/PositionsArea";
 import { PositionsPage } from "./features/positions/PositionsPage";
+import { TodaysRoomsPage } from "./features/rooms/TodaysRoomsPage";
 import { ResetPasswordPage } from "./features/signin/ResetPasswordPage";
 import { SignInPage } from "./features/signin/SignInPage";
 import { SkillsPage } from "./features/skills/SkillsPage";
@@ -113,6 +114,10 @@ export function App() {
                 <SkillsPage canRename={me.data.role === "ADMIN"} />
               )
             }
+          />
+          <Route
+            path="todays-rooms"
+            element={me.data.role === "MEMBER" ? <NotAllowed /> : <TodaysRoomsPage />}
           />
           <Route path="positions" element={<PositionsArea />}>
             <Route

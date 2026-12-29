@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import { WAIT } from "./app";
+import { launch } from "./launch";
 
 /*
  * What the tests of positions and skills share: a pretend server that answers as the
@@ -207,8 +208,7 @@ export const changes = (server: Server, method: string, path: RegExp) =>
 export async function start(address: string) {
   window.location.hash = address;
   document.body.innerHTML = '<div id="root"></div>';
-  vi.resetModules();
-  await import("../main");
+  await launch();
 }
 
 export const text = () => document.body.textContent ?? "";
